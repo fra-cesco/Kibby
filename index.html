@@ -1057,7 +1057,9 @@ render();
   document.getElementById("bIn").addEventListener("change",function(e){var f=e.target.files&&e.target.files[0];if(!f)return;
     var r=new FileReader();r.onload=function(){$("bTxt").value=String(r.result);$("bImp").click()};r.readAsText(f);e.target.value=""});
   if(window.navigator.standalone||matchMedia("(display-mode: standalone)").matches){try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}}
-  if("serviceWorker" in navigator&&location.protocol==="https:"){navigator.serviceWorker.register("sw.js").catch(function(){})}
+  /* il service worker serve solo all'app installata (GitHub Pages), non dentro claude.ai */
+  try{if("serviceWorker" in navigator&&/\.github\.io$/.test(location.hostname)){navigator.serviceWorker.register("sw.js").then(function(r){
+    document.addEventListener("visibilitychange",function(){if(!document.hidden)try{r.update()}catch(e){}})}).catch(function(){})}}catch(e){}
 })();
 </script>
 </body>
