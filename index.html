@@ -278,6 +278,24 @@ details.mo>div{padding:12px 2px 0}
 <div class="card fc" id="c-stat"><div id="statBody"></div></div>
 <div class="card fc" id="c-bud"><div id="budBody"></div></div>
 <div class="card fc" id="c-px"><div id="pxBody"></div></div>
+<div class="card fc" id="c-plan"><h2 id="plT">Nuova spesa prevista</h2><form id="fPlan" class="g2">
+  <label class="full">Che cosa<input id="plN" maxlength="40" required placeholder="Es. Assicurazione auto, Regali di Natale, Vacanze"></label>
+  <label>Importo (€)<input id="plA" type="number" min="0" step="0.01" inputmode="decimal" required></label>
+  <label>Entro il<input id="plD" type="date" required></label>
+  <label>Categoria<select id="plC"></select></label>
+  <label>Metto da parte su<select id="plTo"></select></label>
+  <label class="full" style="flex-direction:row;align-items:center;gap:10px"><input type="checkbox" id="plR"> <span style="color:var(--ink);font-size:15px">Si ripete ogni anno</span></label>
+  <p class="hint full" id="plH"></p>
+  <button class="primary full" type="submit" id="plSub">Aggiungi</button></form>
+  <div id="plMore" hidden style="margin-top:18px">
+    <h2>Accantona ora</h2>
+    <div class="g2"><label>Importo (€)<input id="plSA" type="number" min="0" step="0.01" inputmode="decimal"></label><label id="wPlSF">Dal conto<select id="plSF"></select></label></div>
+    <button type="button" id="plAccB" style="width:100%;margin-top:8px">Accantona</button>
+    <h2 style="margin-top:18px">È arrivato il momento?</h2>
+    <button type="button" id="plPay" style="width:100%">Registra la spesa</button>
+    <div id="plHist" style="margin-top:12px"></div>
+    <button type="button" id="plDel" style="width:100%;margin-top:14px;color:var(--out)">Elimina la spesa prevista</button>
+  </div></div>
 <div class="card fc" id="c-grp"><div id="grpBody"></div></div>
 <div class="card fc" id="c-gx"><h2 id="gxT">Nuova spesa</h2><form id="fGx" class="g2">
   <label class="full">Importo (€)<input id="gxAmt" class="amtin" type="number" inputmode="decimal" step="0.01" min="0" required placeholder="0,00"></label>
@@ -299,6 +317,7 @@ details.mo>div{padding:12px 2px 0}
     <div id="nwBar" class="nwbar"></div><div class="g2" style="margin-top:12px"><div class="tapb" data-go="acc"><div class="lbl">Liquidità ›</div><b id="liq"></b></div><div class="tapb" data-go="inv"><div class="lbl">Investito ›</div><b id="invt"></b></div></div></div>
   <div class="card"><h2 class="hgo" data-go="tx">Questo mese</h2><div class="g2 tapb" data-go="tx"><div><div class="lbl">Entrate</div><b class="inc" id="min"></b></div><div><div class="lbl">Uscite</div><b class="out" id="mout"></b></div></div><button type="button" data-open="c-stat" style="margin-top:12px;width:100%">📊 Statistiche e report</button></div>
   <div class="card" id="cBud"><h2 style="display:flex;justify-content:space-between;align-items:center">Budget del mese <button type="button" data-open="c-bud">Imposta</button></h2><div id="hBud"></div></div>
+  <div class="card" id="cPlan"><h2 style="display:flex;justify-content:space-between;align-items:center">Spese previste <button type="button" data-plopen="">+ Nuova</button></h2><div id="hPlan"></div></div>
   <div class="card"><h2 class="hgo" data-go="tx">Prossime scadenze (30 giorni)</h2><div id="hDue"></div></div>
   <div class="card"><h2 class="hgo" data-go="tx">Spese per categoria</h2><div id="hCat"></div></div>
   <div class="card" id="cWho"><h2>Spese per persona</h2><div id="hWho"></div></div>
@@ -1575,6 +1594,49 @@ function swEnd(e){if(!SW)return;var s=SW;SW=null;if(!s.on)return;swEatOn();var W
 document.addEventListener("pointerup",swEnd);document.addEventListener("pointercancel",function(){if(SW&&SW.on)swClose(SW.r);SW=null});
 /* dopo uno swipe il tocco non apre la modifica; con una riga aperta, un tocco sul contenuto la richiude */
 document.addEventListener("click",function(e){if(e.target.hasAttribute&&e.target.hasAttribute("data-swdel"))return;if(swEat){swEat=false;e.preventDefault();e.stopPropagation();return}var r=e.target.closest&&e.target.closest(".row[data-row]");if(r&&swOpen===r){e.preventDefault();e.stopPropagation();swClose(r)}},true);
+/* ===== Spese previste e accantonamenti: S.plan[] = {id,name,amt,due,cat,rep,to,from,vs}
+   accantonato = vs (segnato senza movimenti) + giroconti con pid dalla data "from" del ciclo */
+var plEdit=null,plPend=null;
+function plans(){return S.plan=S.plan||[]}
+function plById(id){return plans().filter(function(p){return p.id===id})[0]}
+function plSaved(p){return r2((+p.vs||0)+S.tx.reduce(function(s,t){return t.pid===p.id&&!t.pdone?s+t.amt:s},0))}
+function plMonths(p){var a=new Date(today+"T00:00"),b=new Date(p.due+"T00:00"),m=(b.getFullYear()-a.getFullYear())*12+b.getMonth()-a.getMonth()+(b.getDate()>=a.getDate()?1:0);return Math.max(1,m)}
+function plNeed(p){var left=r2(p.amt-plSaved(p));return left>0?r2(left/plMonths(p)):0}
+function plRow(p){var sv=plSaved(p),pc=p.amt?Math.min(1,sv/p.amt):0,left=r2(p.amt-sv),late=p.due<today,ok=left<=0;
+  return '<div class="chr tap" data-plopen="'+p.id+'"><div class="chh"><span class="ent">'+ci(p.cat||"Svago","",1)+'<span><b class="nm">'+esc(p.name)+'</b><small class="sbt">'+(late?"scaduta il ":"entro il ")+fmtD(p.due)+(p.rep?" · ogni anno":"")+' · '+eur.format(sv)+' di '+eur.format(p.amt)+'</small></span></span>'+
+    '<b style="white-space:nowrap;color:'+(ok?"var(--pos)":late?"var(--out)":"var(--ink)")+'">'+(ok?"pronta ✓":eur.format(plNeed(p))+"/mese")+'</b></div><div class="chbar"><i style="width:'+(pc*100).toFixed(1)+'%;background:'+(ok?"var(--pos)":"var(--brand)")+'"></i></div></div>'}
+function plHome(){var L=plans().slice().sort(function(a,b){return a.due.localeCompare(b.due)});if(!L.length)return '<p class="empty">Prevedi una spesa futura (assicurazione, regali, vacanze): KIBBY ti dice quanto mettere da parte ogni mese.</p>';
+  var tot=L.reduce(function(s,p){return s+plNeed(p)},0);return L.map(plRow).join("")+'<p class="hint">Da mettere da parte questo mese: <b>'+eur.format(tot)+'</b> in totale.</p>'}
+function plToOpts(sel){return '<option value="">Solo promemoria (nessun movimento)</option>'+myAccs().map(function(a){return '<option value="'+a.id+'"'+(a.id===sel?" selected":"")+'>'+esc(a.name)+'</option>'}).join("")}
+function plHint(){var a=parseFloat($("plA").value)||0,d=$("plD").value;if(!(a>0)||!d){$("plH").textContent="";return}var p={amt:a,due:d,vs:0,id:plEdit||"_"};if(plEdit){var o=plById(plEdit);p.vs=o.vs;p.from=o.from}
+  $("plH").textContent=d<today?"⚠︎ La data è già passata.":"Ti servono "+eur.format(plNeed(p))+" al mese per "+plMonths(p)+(plMonths(p)===1?" mese":" mesi")+"."}
+function openPlan(id){var p=id?plById(id):null;plEdit=p?p.id:null;$("plT").textContent=p?p.name:"Nuova spesa prevista";$("plSub").textContent=p?"Salva modifiche":"Aggiungi";
+  $("plN").value=p?p.name:"";$("plA").value=p?p.amt:"";$("plD").value=p?p.due:addM(today,6);$("plR").checked=p?!!p.rep:false;
+  $("plC").innerHTML=exCats().map(function(c){return '<option>'+esc(c)+'</option>'}).join("");$("plC").value=p&&p.cat?p.cat:(exCats()[0]||"");
+  var sv=S.acc.filter(function(a){return atype(a)==="risparmi"&&!a.closed})[0];$("plTo").innerHTML=plToOpts(p?p.to:(sv?sv.id:""));
+  $("plMore").hidden=!p;if(p){$("plSA").value=plNeed(p)||"";$("plSF").innerHTML=accOptsG(S.lastAcc&&S.lastAcc!==p.to?S.lastAcc:(myAccs().filter(function(a){return a.id!==p.to})[0]||{}).id);$("wPlSF").hidden=!p.to;
+    var H=S.tx.filter(function(t){return t.pid===p.id&&!t.pdone}).sort(function(a,b){return b.date.localeCompare(a.date)});
+    $("plHist").innerHTML='<div class="lbl" style="margin-bottom:4px">Accantonato finora: <b>'+eur.format(plSaved(p))+'</b> di '+eur.format(p.amt)+'</div>'+H.map(function(t){return '<div class="row"><span>'+fmtD(t.date)+'<small>'+esc(accName(t.acc))+' → '+esc(accName(t.to))+'</small></span><b>'+eur.format(t.amt)+'</b></div>'}).join("")+(+p.vs>0?'<div class="row"><span>Segnato senza movimenti</span><b>'+eur.format(p.vs)+'</b></div>':'')}
+  openSheet("c-plan");plHint()}
+document.addEventListener("click",function(e){var t=e.target,r=t.closest&&t.closest("[data-plopen]");if(r){openPlan(r.getAttribute("data-plopen"));return}
+  var p=plEdit&&plById(plEdit);if(!p)return;
+  if(t.id==="plAccB"){var a=Math.round((parseFloat($("plSA").value)||0)*100)/100;if(!(a>0)){$("plSA").focus();return}
+    if(p.to&&accById(p.to)){var f=$("plSF").value;if(!accById(f)||f===p.to)return;S.tx.push({id:uid(),date:today,type:"tr",amt:a,acc:f,to:p.to,cat:"Accantonamento",note:"Accantonamento · "+p.name,pid:p.id});S.lastAcc=f}else p.vs=r2((+p.vs||0)+a);
+    save();render();openPlan(p.id);perkToast(["Accantonati "+eur.format(a)+" per «"+p.name+"»."+(plSaved(p)>=p.amt?" Obiettivo raggiunto ✓":"")]);return}
+  if(t.id==="plPay"){plPend=p.id;closeSheet();if(kind!=="out")document.querySelector('#c-tx .seg [data-k="out"]').click();openSheet("c-tx");
+    $("mAmt").value=p.amt;$("mNote").value=p.name;if(exCats().indexOf(p.cat)>=0)$("mCat").value=p.cat;if(p.to&&accById(p.to)){$("mAcc").value=p.to;$("mMore").open=true}buildCatGrid();sumUpd();calcRender();
+    $("mFee").textContent="Spesa prevista «"+p.name+"»: dopo averla registrata "+(p.rep?"ripartirà per il prossimo anno.":"verrà tolta dalle spese previste.");return}
+  if(t.id==="plDel"){snap();S.plan=plans().filter(function(x){return x!==p});plEdit=null;closeSheet();save();render()}});
+document.addEventListener("input",function(e){if(e.target.id==="plA")plHint()});document.addEventListener("change",function(e){if(e.target.id==="plD")plHint()});
+$("fPlan").onsubmit=function(e){e.preventDefault();var n=$("plN").value.trim(),a=Math.round((parseFloat($("plA").value)||0)*100)/100,d=$("plD").value;if(!n||!(a>0)||!d){subFlag=false;return}
+  var p=plEdit?plById(plEdit):null;if(!p){p={id:uid(),from:today,vs:0};plans().push(p)}p.name=n;p.amt=a;p.due=d;p.cat=$("plC").value;p.rep=$("plR").checked;p.to=$("plTo").value||"";save();render();openPlan(p.id)};
+/* dopo aver registrato la spesa: si ripete l'anno dopo oppure esce dalle spese previste */
+document.addEventListener("submit",function(e){if(e.target.id!=="fTx"||!plPend)return;var id=plPend;plPend=null;var n0=S.tx.length;
+  setTimeout(function(){var p=plById(id);if(!p||S.tx.length===n0)return;if(p.rep){S.tx.forEach(function(t){if(t.pid===p.id)t.pdone=1});p.due=addM(p.due,12);p.from=today;p.vs=0}else S.plan=plans().filter(function(x){return x!==p});save();render();
+    perkToast([p.rep?"«"+p.name+"» registrata: la prossima è entro il "+fmtD(p.due)+".":"«"+p.name+"» registrata e tolta dalle spese previste."])},20)},true);
+document.addEventListener("click",function(e){if(e.target.id==="shClose")plPend=null},true);
+var _rPl=render;render=function(a){_rPl(a);$("hPlan").innerHTML=plHome();var lim=addM(today,1),L=plans().filter(function(p){return p.due<=lim});if(!L.length)return;var h=$("hDue"),em=h.querySelector(".empty");if(em)em.remove();
+  h.insertAdjacentHTML("beforeend",L.map(function(p){var sv=plSaved(p);return '<div class="row tap" data-plopen="'+p.id+'"><span class="ent">'+ci(p.cat||"Svago")+'<span>Spesa prevista: '+esc(p.name)+'<small>'+fmtD(p.due)+' · accantonati '+eur.format(sv)+' di '+eur.format(p.amt)+'</small></span></span><b class="out">−'+eur.format(p.amt)+'</b></div>'}).join(""))};
 var _rG=render;render=function(a){_rG(a);$("lGrp").innerHTML=grpList();refreshGrp()};
 /* render: salva il punto di oggi nello storico (non prima della prima sincronizzazione) e aggiorna le challenge */
 var _rHs=render;render=function(a){if(histSnap()&&(!ref||!first))save();_rHs(a);$("hCh").innerHTML=chHtml()};
