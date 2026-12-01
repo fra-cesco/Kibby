@@ -1645,6 +1645,22 @@ var _rPl=render;render=function(a){_rPl(a);$("hPlan").innerHTML=plHome();var lim
   h.insertAdjacentHTML("beforeend",L.map(function(p){var sv=plSaved(p);return '<div class="row tap" data-plopen="'+p.id+'"><span class="ent">'+ci(p.cat||"Svago")+'<span>Spesa prevista: '+esc(p.name)+'<small>'+fmtD(p.due)+' · accantonati '+eur.format(sv)+' di '+eur.format(p.amt)+'</small></span></span><b class="out">−'+eur.format(p.amt)+'</b></div>'}).join(""))};
 var _rG=render;render=function(a){_rG(a);$("lGrp").innerHTML=grpList();refreshGrp()};
 /* render: salva il punto di oggi nello storico (non prima della prima sincronizzazione) e aggiorna le challenge */
+/* ===== Occhio: nasconde tutti gli importi (preferenza del dispositivo, non sincronizzata) ===== */
+var PRIV=false;try{PRIV=localStorage.getItem("kibby-priv")==="1"}catch(x){}
+var _eurF=eur.format.bind(eur);eur={format:function(v){return PRIV?"•••• €":_eurF(v)}};
+function privIco(){return PRIV?'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 3l18 18M10.6 6.1A10 10 0 0 1 12 6c5 0 9 6 9 6a17 17 0 0 1-3 3.4M6.6 6.6C4.2 8.2 3 12 3 12s4 6 9 6a9 9 0 0 0 4.4-1.2"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>':'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 12s4-6 9-6 9 6 9 6-4 6-9 6-9-6-9-6z"/><circle cx="12" cy="12" r="3"/></svg>'}
+(function(){var b=document.querySelector('[data-open="c-bak"]');if(!b)return;b.insertAdjacentHTML("beforebegin",'<button type="button" id="privB" style="padding:8px 10px;margin-right:6px" aria-pressed="'+PRIV+'" aria-label="Nascondi gli importi">'+privIco()+'</button>')})();
+document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("#privB");if(!b)return;PRIV=!PRIV;try{localStorage.setItem("kibby-priv",PRIV?"1":"0")}catch(x){}b.innerHTML=privIco();b.setAttribute("aria-pressed",PRIV);b.setAttribute("aria-label",PRIV?"Mostra gli importi":"Nascondi gli importi");render();
+  ["c-grp","c-stat","c-px","c-bud"].forEach(function(id){if($(id).classList.contains("open"))openSheet(id)})});
+/* ===== Coriandoli: challenge vinta o accantonamento completato ===== */
+function confetti(){if(matchMedia("(prefers-reduced-motion: reduce)").matches)return;var c=document.createElement("canvas"),W=innerWidth,H=innerHeight,d=window.devicePixelRatio||1;c.width=W*d;c.height=H*d;
+  c.style.cssText="position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:90";document.body.appendChild(c);var x=c.getContext("2d");x.scale(d,d);
+  var col=["#7A3FE0","#F4B740","#0B9D4A","#E8590C","#1C7ED6","#D6409F"],P=[];for(var i=0;i<140;i++)P.push({x:W/2+(Math.random()-.5)*W*.3,y:H*.35,vx:(Math.random()-.5)*11,vy:-Math.random()*12-4,r:Math.random()*Math.PI,vr:(Math.random()-.5)*.3,w:6+Math.random()*6,h:8+Math.random()*8,c:col[i%col.length]});
+  var t0=performance.now();(function f(t){var k=(t-t0)/1800;x.clearRect(0,0,W,H);P.forEach(function(p){p.vy+=.35;p.vx*=.99;p.x+=p.vx;p.y+=p.vy;p.r+=p.vr;x.save();x.globalAlpha=Math.max(0,1-k*k);x.translate(p.x,p.y);x.rotate(p.r);x.fillStyle=p.c;x.fillRect(-p.w/2,-p.h/2,p.w,p.h*Math.abs(Math.cos(p.r*2)));x.restore()});
+    if(k<1)requestAnimationFrame(f);else c.remove()})(t0);try{if(navigator.vibrate)navigator.vibrate([20,40,20])}catch(e){}}
+function chWonNow(){var any=null;(S.ch||[]).forEach(function(c){if(c.won)return;var v=chProg(c),cat=c.k==="cat",ok=cat?(c.end<today&&v<=c.amt):v>=c.amt;if(ok){c.won=today;any=c}});return any}
+var _rCf=render;render=function(a){_rCf(a);if(!S.cfInit){if(S.ch&&S.ch.length){chWonNow()}S.cfInit=1;return}var w=chWonNow();if(w){save();setTimeout(function(){confetti();perkToast(["🏆 Challenge vinta: complimenti!"])},150)}};
+document.addEventListener("click",function(e){if(e.target.id!=="plAccB")return;var p=plEdit&&plById(plEdit);if(!p)return;var before=plSaved(p)>=p.amt;setTimeout(function(){var q=plById(p.id);if(q&&!before&&plSaved(q)>=q.amt)confetti()},60)},true);
 var _rHs=render;render=function(a){if(histSnap()&&(!ref||!first))save();_rHs(a);$("hCh").innerHTML=chHtml()};
 $("wTax").hidden=true;
 if(run())save();
