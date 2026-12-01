@@ -557,14 +557,14 @@ function opCash(i,o){if(!i.acc)return;S.tx.push({id:uid(),date:o.date,type:o.typ
 function addOp(i,o){ops(i).push(o);calc(i);opCash(i,o)}
 function canDel(i,oid){var c={ops:ops(i).filter(function(o){return o.id!==oid})};calc(c);return c.qty>=-1e-9}
 function delOp(i,oid){i.ops=ops(i).filter(function(o){return o.id!==oid});S.tx=S.tx.filter(function(t){return t.oid!==oid});calc(i)}
-function addPos(p,amt){if(!(p.px>0))return;ops(p).push({id:uid(),date:today,type:"buy",q:amt/p.px,p:p.px,fee:0,auto:1});calc(p)}
+function addPos(p,amt,d){if(!(p.px>0))return null;var id=uid();ops(p).push({id:id,date:d||today,type:"buy",q:amt/p.px,p:p.px,fee:0,auto:1});calc(p);return id}
 function pct(x){return x.toFixed(1).replace(".",",")+"%"}
 function sgn(v){return(v>=0?"+":"\u2212")+eur.format(Math.abs(v))}
 function cell(l,v,c){return '<div><div class="lbl">'+l+'</div><b class="'+(c||"")+'">'+v+'</b></div>'}
 function opRow(i,o){var ic=o.type==="buy"?chip("plus","#1664B0",1):o.type==="sell"?chip("minus","#E8590C",1):chip("coin","#0B9D4A",1),
   t=o.init?"Acquisto iniziale":OPN[o.type],d=o.type==="div"?"lordo "+eur.format(o.amt)+(o.tax?" \u00b7 ritenuta "+eur.format(o.tax):""):String(+o.q.toFixed(6)).replace(".",",")+" \u00d7 "+eur.format(o.p)+(o.fee?" \u00b7 comm. "+eur.format(o.fee):""),
   n=opNet(o);
-  return '<div class="row"><span class="ent">'+ic+'<span>'+t+'<small>'+fmtD(o.date)+' \u00b7 '+d+(o.auto?' \u00b7 automatico':'')+'</small></span></span><span style="display:flex;gap:6px;align-items:center"><b class="amt '+(o.type==="buy"?"out":"inc")+'">'+(o.type==="buy"?"\u2212":"+")+eur.format(n)+'</b><button class="x" data-oe="'+i.id+'|'+o.id+'" aria-label="Modifica operazione">'+I("pencil",15)+'</button><button class="x" data-od="'+i.id+'|'+o.id+'" aria-label="Elimina operazione">\u2715</button></span></div>'}
+  return '<div class="row"><span class="ent">'+ic+'<span>'+t+'<small>'+fmtD(o.date)+' \u00b7 '+d+(o.auto?' \u00b7 automatico':'')+'</small></span></span><span style="display:flex;gap:6px;align-items:center"><b class="amt '+(o.type==="buy"?"out":"inc")+'">'+(o.type==="buy"?"\u2212":"+")+eur.format(n)+'</b>'+(o.auto?'':'<button class="x" data-oe="'+i.id+'|'+o.id+'" aria-label="Modifica operazione">'+I("pencil",15)+'</button>')+'<button class="x" data-od="'+i.id+'|'+o.id+'" aria-label="Elimina operazione">\u2715</button></span></div>'}
 function setOk(k,pre){var i=invById(opI);if(!i)return;var db=document.querySelector('[data-ok="div"]');if(db)db.hidden=!i.dv;opK=k;document.querySelectorAll("[data-ok]").forEach(function(b){b.setAttribute("aria-pressed",b.getAttribute("data-ok")===k)});
   var d=k==="div";$("wOq").hidden=$("wOp").hidden=$("wOf").hidden=d;$("wOa").hidden=$("wOt").hidden=!d;$("opT").textContent=OPN[k]+" \u00b7 "+i.name;
   $("oDate").value=today;$("oP").value=i.px||"";$("oQ").value="";$("oF").value="0";$("oA").value="";$("oT").value="26";if(k==="div"){$("oT").value=i.dt==null?26:i.dt;var e=divEst(i);if(pre&&e){$("oA").value=r2(e.per);if(i.dn)$("oDate").value=i.dn}}updOp()}
@@ -1197,7 +1197,7 @@ function curDest(f,k){return f[k]!==undefined?f[k]:(f.ipos?"p:"+f.ipos:"")}
 function pdest(a,k){var v=curDest(a.fee||{},k);if(!v)return null;var id=v.slice(2);
   if(v[0]==="p"){var p=invById(id);return p?{p:p,name:p.name}:null}var x=accById(id);return x&&!x.closed&&x.id!==a.id?{a:x,name:x.name}:null}
 function sendTo(d,a,amt,date,k){var sp=k==="sp";
-  if(d.p){S.tx.push({id:uid(),date:date,type:"out",amt:amt,acc:a.id,cat:sp?"Spiccioli investiti":"Investimenti",note:(sp?"Arrotondamento":"Cashback investito")+" · "+d.name,auto:1});addPos(d.p,amt)}
+  if(d.p){var oid=addPos(d.p,amt,date);if(oid)S.tx.push({id:uid(),date:date,type:"out",amt:amt,acc:a.id,cat:sp?"Spiccioli investiti":"Investimenti",note:(sp?"Arrotondamento":"Cashback investito")+" · "+d.name,auto:1,oid:oid})}
   else S.tx.push({id:uid(),date:date,type:"tr",amt:amt,acc:a.id,to:d.a.id,cat:sp?"Spiccioli accantonati":"Cashback accantonato",note:(sp?"Arrotondamento":"Cashback accantonato")+" · "+d.name,auto:1})}
 function destOpts(a,cur,none){var o=function(v,n){return '<option value="'+v+'"'+(cur===v?" selected":"")+'>'+esc(n)+'</option>'},
     C=S.acc.filter(function(x){return x.id!==a.id&&!x.closed&&["persona","credito"].indexOf(atype(x))<0});
