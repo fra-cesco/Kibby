@@ -1538,6 +1538,19 @@ function isinUrl(i){if(!isinOk(i.isin))return null;if(i.type==="ETF e fondi")ret
 var _csI=chartSet;chartSet=function(i){_csI(i);var c=$("posChart"),u=isinUrl(i);if(!c||c.querySelector("[data-isinlink]"))return;var box=c.querySelector(".ivs");if(!box)return;
   if(u)box.insertAdjacentHTML("beforeend",'<a class="tvlink" data-isinlink="1" href="'+esc(u)+'" target="_blank" rel="noopener" style="margin-top:10px;background:var(--chip);color:var(--ink)">Apri la scheda del titolo da ISIN</a><p class="hint">Si apre su justETF con prezzo, grafico e dati del titolo '+esc(i.isin)+'.</p>');
   else if(i.isin&&!isinOk(i.isin))box.insertAdjacentHTML("beforeend",'<p class="hint" data-isinlink="1" style="color:var(--out)">Il codice ISIN «'+esc(i.isin)+'» non sembra valido: sono 12 caratteri, 2 lettere iniziali e una cifra finale.</p>')};
+/* ===== Promemoria del backup: S.lastBak = data dell'ultimo backup, S.bakEvery = giorni (7, 30, 0 = mai) ===== */
+function bakEvery(){return S.bakEvery===undefined?7:+S.bakEvery}
+function bakDays(){return S.lastBak?Math.round((new Date(today+"T00:00")-new Date(S.lastBak+"T00:00"))/864e5):null}
+function bakDue(){var n=bakEvery();if(!n||!(S.tx.length||S.inv.length))return false;var d=bakDays();return d===null||d>=n}
+function bakInfo(){var d=bakDays();return '<div id="bakInfo" class="ivs" style="margin:10px 0"><b class="nm">'+(d===null?"Non hai ancora salvato un backup":"Ultimo backup: "+(d===0?"oggi":d===1?"ieri":fmtD(S.lastBak)+" ("+d+" giorni fa)"))+'</b>'+
+  '<p class="hint" style="margin:4px 0 8px">I dati restano solo su questo telefono: con un backup su iCloud o su File non li perdi se cambi telefono o elimini l\'app.</p>'+
+  '<label style="flex-direction:row;align-items:center;gap:8px">Ricordamelo<select data-bakev="1" style="width:auto;padding:6px 10px"><option value="7"'+(bakEvery()===7?" selected":"")+'>ogni settimana</option><option value="30"'+(bakEvery()===30?" selected":"")+'>ogni mese</option><option value="0"'+(bakEvery()===0?" selected":"")+'>mai</option></select></label></div>'}
+var _osK=openSheet;openSheet=function(id){_osK(id);if(id!=="c-bak")return;var o=$("bakInfo");if(o)o.outerHTML=bakInfo();else $("c-bak").querySelector(".hint").insertAdjacentHTML("afterend",bakInfo())};
+document.addEventListener("click",function(e){var t=e.target;if(t.id==="bFile"||t.id==="bExp"){S.lastBak=today;save();var o=$("bakInfo");if(o)o.outerHTML=bakInfo()}
+  if(t.closest&&t.closest("[data-bakopen]"))openSheet("c-bak")});
+document.addEventListener("change",function(e){if(e.target.hasAttribute&&e.target.hasAttribute("data-bakev")){S.bakEvery=+e.target.value;save();render();var o=$("bakInfo");if(o)o.outerHTML=bakInfo()}});
+var _rK=render;render=function(a){_rK(a);if(!bakDue())return;var h=$("hDue"),em=h.querySelector(".empty");if(em)em.remove();var d=bakDays();
+  h.insertAdjacentHTML("afterbegin",'<div class="row tap" data-bakopen="1"><span class="ent">'+chip("shield","#4263EB")+'<span>Salva un backup dei tuoi dati<small>'+(d===null?"non l\'hai mai fatto":"l\'ultimo è di "+d+" giorni fa")+' · tocca per salvarlo su iCloud o File</small></span></span><b style="color:var(--warn)">›</b></div>')};
 var _rG=render;render=function(a){_rG(a);$("lGrp").innerHTML=grpList();refreshGrp()};
 /* render: salva il punto di oggi nello storico (non prima della prima sincronizzazione) e aggiorna le challenge */
 var _rHs=render;render=function(a){if(histSnap()&&(!ref||!first))save();_rHs(a);$("hCh").innerHTML=chHtml()};
