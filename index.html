@@ -275,6 +275,7 @@ details.mo>div{padding:12px 2px 0}
     <details class="full mo"><summary><span>Oppure incolla il testo copiato</span><span class="mo-t">Apri</span></summary><div><textarea id="impTxt" rows="5" style="width:100%;font:13px monospace;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:10px" placeholder="Data;Descrizione;Importo"></textarea><button type="button" id="impGo" style="margin-top:8px">Leggi il testo</button></div></details></div>
   <p class="hint" id="impMsg"></p><div id="impMap"></div><div id="impList"></div>
   <button class="primary" type="button" id="impSave" hidden style="margin-top:12px">Importa</button></div>
+<div class="card fc" id="c-stat"><div id="statBody"></div></div>
 <div class="card fc" id="c-grp"><div id="grpBody"></div></div>
 <div class="card fc" id="c-gx"><h2 id="gxT">Nuova spesa</h2><form id="fGx" class="g2">
   <label class="full">Importo (€)<input id="gxAmt" class="amtin" type="number" inputmode="decimal" step="0.01" min="0" required placeholder="0,00"></label>
@@ -294,7 +295,7 @@ details.mo>div{padding:12px 2px 0}
 <section id="p-home">
   <div class="card hero"><div class="lbl">Patrimonio netto</div><p class="big" id="nw"></p>
     <div id="nwBar" class="nwbar"></div><div class="g2" style="margin-top:12px"><div class="tapb" data-go="acc"><div class="lbl">Liquidità ›</div><b id="liq"></b></div><div class="tapb" data-go="inv"><div class="lbl">Investito ›</div><b id="invt"></b></div></div></div>
-  <div class="card"><h2 class="hgo" data-go="tx">Questo mese</h2><div class="g2 tapb" data-go="tx"><div><div class="lbl">Entrate</div><b class="inc" id="min"></b></div><div><div class="lbl">Uscite</div><b class="out" id="mout"></b></div></div></div>
+  <div class="card"><h2 class="hgo" data-go="tx">Questo mese</h2><div class="g2 tapb" data-go="tx"><div><div class="lbl">Entrate</div><b class="inc" id="min"></b></div><div><div class="lbl">Uscite</div><b class="out" id="mout"></b></div></div><button type="button" data-open="c-stat" style="margin-top:12px;width:100%">📊 Statistiche e report</button></div>
   <div class="card"><h2 class="hgo" data-go="tx">Prossime scadenze (30 giorni)</h2><div id="hDue"></div></div>
   <div class="card"><h2 class="hgo" data-go="tx">Spese per categoria</h2><div id="hCat"></div></div>
   <div class="card" id="cWho"><h2>Spese per persona</h2><div id="hWho"></div></div>
@@ -1486,6 +1487,42 @@ document.addEventListener("click",function(e){var t=e.target;if(t.id==="impGo"){
   if(t.id==="impSave"){var acc=$("impAcc").value,on=impItems.filter(function(x){return x.on});if(!on.length||!accById(acc))return;snap();
     on.forEach(function(x){if(x.cat==="__tr"&&x.cash)S.tx.push({id:uid(),date:x.date,type:"tr",amt:x.amt,acc:acc,to:x.cash,cat:"Giroconto",note:x.desc,imp:1});else S.tx.push({id:uid(),date:x.date,type:x.type,amt:x.amt,acc:acc,cat:x.cat==="__tr"?catsFor(x.type)[0]:x.cat,sub:x.sub||"",who:mem()[0],note:x.desc,imp:1})});
     S.lastAcc=acc;save();closeSheet();render();$("st").textContent="Importati "+on.length+" movimenti su «"+accName(acc)+"»."}});
+/* ===== Statistiche e report: confronto mesi, 12 mesi, categorie, riepilogo annuale ===== */
+var stY=null;
+function stOk(t){return(t.type==="in"||t.type==="out")&&!isInv(t.cat)&&t.date<=today}
+function mflow(pref){var r={i:0,o:0,c:{}};S.tx.forEach(function(t){if(!stOk(t)||t.date.indexOf(pref)!==0)return;if(t.type==="in")r.i+=t.amt;else{r.o+=t.amt;r.c[t.cat]=(r.c[t.cat]||0)+t.amt}});return r}
+function stD(a,b,inv){if(!(b>0))return "";var p=(a-b)/b*100,up=p>=0,good=inv?!up:up;return ' <small style="display:inline;color:'+(Math.abs(p)<0.5?"var(--mute)":good?"var(--in)":"var(--out)")+'">'+(up?"▲":"▼")+" "+Math.abs(p).toFixed(0)+'%</small>'}
+function stMonths(n){var L=[],d=new Date(today.slice(0,7)+"-01T00:00");for(var i=n-1;i>=0;i--){var x=new Date(d);x.setMonth(x.getMonth()-i);L.push(iso(x).slice(0,7))}return L}
+function stChart(ms){var F=ms.map(mflow),mx=Math.max.apply(null,F.map(function(f){return Math.max(f.i,f.o)}).concat([1])),W=320,H=150,bw=(W-10)/ms.length;
+  return '<svg viewBox="0 0 '+W+' '+(H+18)+'" style="width:100%;height:auto;display:block" role="img" aria-label="Entrate e uscite per mese">'+F.map(function(f,i){var x=5+i*bw,hi=f.i/mx*(H-6),ho=f.o/mx*(H-6),w=Math.max(2,bw/2-2);
+    return '<rect x="'+(x+1).toFixed(1)+'" y="'+(H-hi).toFixed(1)+'" width="'+w.toFixed(1)+'" height="'+hi.toFixed(1)+'" rx="2" fill="var(--in)"><title>Entrate '+eur.format(f.i)+'</title></rect><rect x="'+(x+1+w+1).toFixed(1)+'" y="'+(H-ho).toFixed(1)+'" width="'+w.toFixed(1)+'" height="'+ho.toFixed(1)+'" rx="2" fill="var(--out)"><title>Uscite '+eur.format(f.o)+'</title></rect>'+
+      '<text x="'+(x+bw/2).toFixed(1)+'" y="'+(H+14)+'" text-anchor="middle" style="font:600 9px var(--ff);fill:var(--mute)">'+new Date(ms[i]+"-01T00:00").toLocaleDateString("it-IT",{month:"short"}).slice(0,3)+'</text>'}).join("")+'</svg>'+
+    '<div class="hist"><div class="lg2"><span><i style="background:var(--in)"></i>Entrate</span><span><i style="background:var(--out)"></i>Uscite</span></div></div>'}
+function stHtml(){var cur=today.slice(0,7),prev=addM(today.slice(0,7)+"-01",-1).slice(0,7),A=mflow(cur),B=mflow(prev),sa=A.i-A.o,sb=B.i-B.o,ms=stMonths(12),F=ms.map(mflow),act=F.filter(function(f){return f.i||f.o}),
+    avg=act.length?act.reduce(function(s,f){return s+f.o},0)/act.length:0,ai=act.length?act.reduce(function(s,f){return s+f.i},0)/act.length:0,
+    ks=Object.keys(A.c).concat(Object.keys(B.c)).filter(function(k,i,a){return a.indexOf(k)===i}).sort(function(x,y){return(A.c[y]||0)-(A.c[x]||0)}),
+    years=S.tx.filter(stOk).map(function(t){return t.date.slice(0,4)}).filter(function(y,i,a){return a.indexOf(y)===i}).sort().reverse();
+  if(!stY||years.indexOf(stY)<0)stY=years[0]||today.slice(0,4);var Y=mflow(stY),yk=Object.keys(Y.c).sort(function(x,y){return Y.c[y]-Y.c[x]}).slice(0,5);
+  var mlab=function(p){return new Date(p+"-01T00:00").toLocaleDateString("it-IT",{month:"long"})};
+  return '<h2>Statistiche e report</h2>'+
+    '<div class="lbl" style="margin:4px 0 6px">'+esc(mlab(cur).charAt(0).toUpperCase()+mlab(cur).slice(1))+' rispetto a '+esc(mlab(prev))+'</div>'+
+    '<div class="g2 ivt"><div><div class="lbl">Entrate</div><b class="inc">'+eur.format(A.i)+'</b>'+stD(A.i,B.i)+'</div><div><div class="lbl">Uscite</div><b class="out">'+eur.format(A.o)+'</b>'+stD(A.o,B.o,1)+'</div>'+
+    '<div><div class="lbl">Risparmio</div><b class="'+(sa<0?"out":"inc")+'">'+sgn(sa)+'</b>'+(sb?' <small style="display:inline;color:var(--mute)">('+sgn(sb)+' il mese scorso)</small>':'')+'</div><div><div class="lbl">Tasso di risparmio</div><b>'+(A.i>0?pct(sa/A.i*100):"—")+'</b></div></div>'+
+    '<h2 style="margin-top:18px">Ultimi 12 mesi</h2>'+stChart(ms)+
+    '<div class="g2" style="margin-top:10px">'+cell("Entrate medie al mese",eur.format(ai),"inc")+cell("Uscite medie al mese",eur.format(avg),"out")+'</div>'+
+    '<h2 style="margin-top:18px">Categorie: questo mese e il precedente</h2>'+(ks.length?ks.map(function(k){var a=A.c[k]||0,b=B.c[k]||0;
+      return '<div class="row"><span class="ent">'+ci(k,"",1)+'<span>'+esc(k)+'<small>il mese scorso '+eur.format(b)+'</small></span></span><span style="text-align:right"><b class="out">'+eur.format(a)+'</b>'+(b>0?stD(a,b,1):a>0?' <small style="display:inline;color:var(--mute)">nuova</small>':'')+'</span></div>'}).join(""):'<p class="empty">Ancora nessuna spesa in questi due mesi.</p>')+
+    '<h2 style="margin-top:18px;display:flex;justify-content:space-between;align-items:center">Riepilogo annuale <select data-sty="1" style="width:auto;padding:6px 10px">'+(years.length?years:[stY]).map(function(y){return '<option'+(y===stY?" selected":"")+'>'+y+'</option>'}).join("")+'</select></h2>'+
+    '<div class="g2 ivt">'+cell("Entrate",eur.format(Y.i),"inc")+cell("Uscite",eur.format(Y.o),"out")+cell("Risparmio",sgn(Y.i-Y.o),Y.i-Y.o<0?"out":"inc")+cell("Tasso di risparmio",Y.i>0?pct((Y.i-Y.o)/Y.i*100):"—")+'</div>'+
+    (yk.length?'<div class="lbl" style="margin:8px 0 2px">Dove sono andati i soldi</div>'+yk.map(function(k){return '<div class="row"><span class="ent">'+ci(k,"",1)+'<span>'+esc(k)+'<small>'+(Y.o?Math.round(Y.c[k]/Y.o*100):0)+'% delle uscite</small></span></span><b class="out">'+eur.format(Y.c[k])+'</b></div>'}).join(""):'')+
+    '<button type="button" data-stshare="1" style="margin-top:12px;width:100%">Condividi il riepilogo '+stY+'</button><p class="hint">Investimenti e giroconti non contano come entrate o uscite; i movimenti futuri non sono inclusi.</p>'}
+function stShareTxt(){var Y=mflow(stY),yk=Object.keys(Y.c).sort(function(x,y){return Y.c[y]-Y.c[x]}).slice(0,5);
+  return "KIBBY · Riepilogo "+stY+"\nEntrate: "+eur.format(Y.i)+"\nUscite: "+eur.format(Y.o)+"\nRisparmio: "+sgn(Y.i-Y.o)+(Y.i>0?" ("+pct((Y.i-Y.o)/Y.i*100)+")":"")+(yk.length?"\n\nCategorie principali:\n"+yk.map(function(k){return "• "+k+": "+eur.format(Y.c[k])}).join("\n"):"")}
+var _osS=openSheet;openSheet=function(id){_osS(id);if(id==="c-stat")$("statBody").innerHTML=stHtml()};
+document.addEventListener("change",function(e){if(e.target.hasAttribute&&e.target.hasAttribute("data-sty")){stY=e.target.value;$("statBody").innerHTML=stHtml()}});
+document.addEventListener("click",function(e){if(!(e.target.closest&&e.target.closest("[data-stshare]")))return;var t=stShareTxt();
+  if(navigator.share){navigator.share({title:"Riepilogo "+stY,text:t}).catch(function(){});return}
+  try{navigator.clipboard.writeText(t).then(function(){perkToast(["Riepilogo copiato: incollalo dove vuoi."])},function(){$("bTxt").value=t;openSheet("c-bak")})}catch(x){$("bTxt").value=t;openSheet("c-bak")}});
 var _rG=render;render=function(a){_rG(a);$("lGrp").innerHTML=grpList();refreshGrp()};
 /* render: salva il punto di oggi nello storico (non prima della prima sincronizzazione) e aggiorna le challenge */
 var _rHs=render;render=function(a){if(histSnap()&&(!ref||!first))save();_rHs(a);$("hCh").innerHTML=chHtml()};
