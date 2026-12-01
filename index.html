@@ -785,13 +785,16 @@ function perksUI(a,f){var t=atype(a);if(t==="contanti"||t==="risparmi"||t==="dep
     '<label>Arrotonda a<select data-a="'+a.id+'" data-f="rstep">'+st+'</select></label><label>Cashback (%)<input type="number" min="0" max="100" step="0.01" data-a="'+a.id+'" data-f="cbp" value="'+(f.cbp||"")+'"></label>'+
     '<label>Limite cashback (€)<input type="number" min="0" step="0.01" data-a="'+a.id+'" data-f="cblim" value="'+(f.cblim||"")+'"></label><label>Periodo del limite<select data-a="'+a.id+'" data-f="cbper">'+[["t","Totale"],["d","Giornaliero"],["w","Settimanale"],["m","Mensile"],["y","Annuale"]].map(function(o){return '<option value="'+o[0]+'"'+((f.cbper||"t")===o[0]?" selected":"")+'>'+o[1]+'</option>'}).join("")+'</select></label><label>Soglia cashback (€)<input type="number" min="0" step="0.01" data-a="'+a.id+'" data-f="cbth" value="'+(f.cbth||"")+'"></label><label>% dopo la soglia<input type="number" min="0" max="100" step="0.01" data-a="'+a.id+'" data-f="cbp2" value="'+(f.cbp2||"")+'"></label>'+'<label class="full">Investi in<select data-a="'+a.id+'" data-f="ipos">'+po+'</select></label><p class="hint full">Spiccioli e cashback valgono per le spese registrate su questo conto. Gli importi investiti aumentano la posizione scelta.</p>'}
 /* spiccioli (arrotondamento) e cashback hanno destinazioni separate: f.rdest e f.cbdest = "p:<posizione>" | "a:<conto>" | "" */
-function perks(t){if(t.type!=="out")return;var a=accById(t.acc);if(!a||!perkOk(a))return;var f=a.fee||{};
+function perks(t){if(t.type!=="out")return;var a=accById(t.acc);if(!a)return;var f=a.fee||{};
+  if(!perkOk(a)){if(f.rup||+f.cbp)pmsg("Spiccioli e cashback non valgono per i conti contanti, risparmi e deposito.");return}
   if(["Spiccioli investiti","Cashback","Investimenti","Commissioni e costi"].indexOf(t.cat)>=0)return;
-  if(f.rup){var d1=pdest(a,"rdest");if(d1){var st=+f.rstep||1,r=Math.round((Math.ceil(t.amt/st-1e-9)*st-t.amt)*(+f.rmul||1)*100)/100;if(r>=0.01)sendTo(d1,a,r,t.date,"sp")}}
-
+  if(f.rup){var d1=pdest(a,"rdest");if(!d1)pmsg("Spiccioli non registrati: in ⚙︎ del conto «"+a.name+"» scegli «Dove vanno gli spiccioli».");
+    else{var st=+f.rstep||1,r=Math.round((Math.ceil(t.amt/st-1e-9)*st-t.amt)*(+f.rmul||1)*100)/100;
+      if(r<0.01)pmsg("Nessuno spicciolo: l'importo è già tondo.");else pmsg(sendTo(d1,a,r,t.date,"sp")?"Spiccioli "+eur.format(r)+" → "+d1.name:"Spiccioli non investiti: «"+d1.name+"» ha prezzo attuale 0 €. Aggiornalo nella posizione.")}}
   var cp=+f.cbp||0;if(cp>0){var got=S.tx.filter(function(x){return x.acc===a.id&&x.cat==="Cashback"&&inPer(x.date,t.date,f.cbper)}).reduce(function(s,x){return s+x.amt},0),rt=(+f.cbth>0&&got>=+f.cbth)?(+f.cbp2||0):cp;var c=Math.round(t.amt*rt)/100;if(+f.cblim>0)c=Math.min(c,Math.max(0,Math.round((+f.cblim-got)*100)/100));
     if(c>=0.01){S.tx.push({id:uid(),date:t.date,type:"in",amt:c,acc:a.id,cat:"Cashback",note:"Cashback "+cp+"%",auto:1});
-      var d2=pdest(a,"cbdest");if(d2)sendTo(d2,a,c,t.date,"cb")}}}
+      var d2=pdest(a,"cbdest"),ok2=d2?sendTo(d2,a,c,t.date,"cb"):true;pmsg("Cashback +"+eur.format(c)+(d2?(ok2?" → "+d2.name:" (non investito: «"+d2.name+"» ha prezzo 0 €)"):""))}
+    else pmsg("Cashback: niente, importo troppo piccolo o limite del periodo raggiunto.")}}
 function cands(){return S.acc.filter(function(x){return atype(x)!=="persona"&&!x.closed})}
 function updSplit(){var el=$("splitRem");if(!el)return;var s=0;document.querySelectorAll("[data-s]").forEach(function(i){s+=parseFloat(i.value)||0});$("mAmt").value=s>0?(Math.round(s*100)/100).toFixed(2):"";el.textContent="Totale: "+eur.format(s)+" (calcolato in automatico)";updShare()}
 function buildSplit(){var on=$("mSplit").checked&&kind!=="tr";$("mAmt").readOnly=on;$("splitBox").hidden=!on;if(!on)return;var cur=$("mAcc").value,tot=parseFloat($("mAmt").value)||0;
@@ -1197,8 +1200,8 @@ function curDest(f,k){return f[k]!==undefined?f[k]:(f.ipos?"p:"+f.ipos:"")}
 function pdest(a,k){var v=curDest(a.fee||{},k);if(!v)return null;var id=v.slice(2);
   if(v[0]==="p"){var p=invById(id);return p?{p:p,name:p.name}:null}var x=accById(id);return x&&!x.closed&&x.id!==a.id?{a:x,name:x.name}:null}
 function sendTo(d,a,amt,date,k){var sp=k==="sp";
-  if(d.p){var oid=addPos(d.p,amt,date);if(oid)S.tx.push({id:uid(),date:date,type:"out",amt:amt,acc:a.id,cat:sp?"Spiccioli investiti":"Investimenti",note:(sp?"Arrotondamento":"Cashback investito")+" · "+d.name,auto:1,oid:oid})}
-  else S.tx.push({id:uid(),date:date,type:"tr",amt:amt,acc:a.id,to:d.a.id,cat:sp?"Spiccioli accantonati":"Cashback accantonato",note:(sp?"Arrotondamento":"Cashback accantonato")+" · "+d.name,auto:1})}
+  if(d.p){var oid=addPos(d.p,amt,date);if(oid)S.tx.push({id:uid(),date:date,type:"out",amt:amt,acc:a.id,cat:sp?"Spiccioli investiti":"Investimenti",note:(sp?"Arrotondamento":"Cashback investito")+" · "+d.name,auto:1,oid:oid});return !!oid}
+  S.tx.push({id:uid(),date:date,type:"tr",amt:amt,acc:a.id,to:d.a.id,cat:sp?"Spiccioli accantonati":"Cashback accantonato",note:(sp?"Arrotondamento":"Cashback accantonato")+" · "+d.name,auto:1});return true}
 function destOpts(a,cur,none){var o=function(v,n){return '<option value="'+v+'"'+(cur===v?" selected":"")+'>'+esc(n)+'</option>'},
     C=S.acc.filter(function(x){return x.id!==a.id&&!x.closed&&["persona","credito"].indexOf(atype(x))<0});
   return '<option value="">'+none+'</option>'+(S.inv.length?'<optgroup label="Investi in">'+S.inv.map(function(i){return o("p:"+i.id,i.name)}).join("")+'</optgroup>':'')+
@@ -1207,11 +1210,17 @@ function spicUI(a,f){if(!perkOk(a))return"";var st=[1,2,5,10].map(function(x){re
   return '<label class="full" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" data-a="'+a.id+'" data-f="rup"'+(f.rup?" checked":"")+'> Arrotonda le spese e metti da parte la differenza</label>'+
     '<label>Arrotonda a<select data-a="'+a.id+'" data-f="rstep">'+st+'</select></label><label>Moltiplicatore<select data-a="'+a.id+'" data-f="rmul">'+[1,2,3,5,10].map(function(x){return '<option value="'+x+'"'+((+f.rmul||1)===x?" selected":"")+'>×'+x+'</option>'}).join("")+'</select></label>'+
     '<label class="full">Dove vanno gli spiccioli<select data-a="'+a.id+'" data-f="rdest">'+destOpts(a,curDest(f,"rdest"),"Scegli…")+'</select></label>'+
-    '<p class="hint full">Esempio: spesa di 3,40 € arrotondata a 1 € → 0,60 €; con moltiplicatore ×3 metti da parte 1,80 €. È denaro tuo che metti da parte, non un guadagno.</p>'}
+    '<p class="hint full">Esempio: spesa di 3,40 € arrotondata a 1 € → 0,60 €; con moltiplicatore ×3 metti da parte 1,80 €. È denaro tuo che metti da parte, non un guadagno.</p>'+(f.rup&&!pdest(a,"rdest")?'<p class="hint full" style="color:var(--out)">⚠︎ Scegli dove vanno gli spiccioli: finché non lo fai non viene registrato nulla.</p>':'')}
 function cbUI(a,f){if(!perkOk(a))return"";function inp(k,l,mx){return '<label>'+l+'<input type="number" min="0"'+(mx?' max="100"':'')+' step="0.01" data-a="'+a.id+'" data-f="'+k+'" value="'+(f[k]||"")+'"></label>'}
   return inp("cbp","Cashback (%)",1)+inp("cblim","Limite cashback (€)")+'<label>Periodo del limite<select data-a="'+a.id+'" data-f="cbper">'+[["t","Totale"],["d","Giornaliero"],["w","Settimanale"],["m","Mensile"],["y","Annuale"]].map(function(o){return '<option value="'+o[0]+'"'+((f.cbper||"t")===o[0]?" selected":"")+'>'+o[1]+'</option>'}).join("")+'</select></label>'+
     inp("cbth","Soglia cashback (€)")+inp("cbp2","% dopo la soglia",1)+'<label class="full">Dove va il cashback<select data-a="'+a.id+'" data-f="cbdest">'+destOpts(a,curDest(f,"cbdest"),"Resta su questo conto")+'</select></label>'+
     '<p class="hint full">Il cashback è un rimborso della banca su ogni acquisto: entra sul conto come entrata. Se scegli una destinazione, viene poi investito o spostato.</p>'}
+/* avviso dopo ogni spesa: cosa è stato registrato per spiccioli e cashback, oppure perché no */
+var perkMsg=null,perkT=null;
+function pmsg(s){if(perkMsg)perkMsg.push(s)}
+function perkToast(L){var el=$("ptoast");if(!el){document.body.insertAdjacentHTML("beforeend",'<div id="ptoast" role="status" style="position:fixed;left:16px;right:16px;bottom:calc(92px + env(safe-area-inset-bottom,0px));z-index:61;background:var(--hero);color:var(--heroink);border-radius:16px;padding:12px 16px;font-size:14px;line-height:1.4;box-shadow:0 10px 26px -8px rgba(0,0,0,.4)"></div>');el=$("ptoast");el.onclick=function(){el.hidden=true}}
+  el.innerHTML=L.map(function(s){return esc(s)}).join("<br>");el.hidden=false;clearTimeout(perkT);perkT=setTimeout(function(){el.hidden=true},6000)}
+document.addEventListener("submit",function(e){if(e.target.id!=="fTx")return;perkMsg=[];setTimeout(function(){var L=perkMsg;perkMsg=null;if(L&&L.length)perkToast(L)},0)},true);
 /* render: salva il punto di oggi nello storico (non prima della prima sincronizzazione) e aggiorna le challenge */
 var _rHs=render;render=function(a){if(histSnap()&&(!ref||!first))save();_rHs(a);$("hCh").innerHTML=chHtml()};
 $("wTax").hidden=true;
