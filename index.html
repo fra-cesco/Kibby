@@ -1249,7 +1249,7 @@ document.addEventListener("submit",function(e){if(e.target.id!=="fTx")return;per
 /* ===== Gruppi di spesa (vacanze, cene, casa condivisa) =====
    S.grp[] = {id,name,mem:[{id,name,me}],exp:[{id,date,desc,amt,payer,acc,cat,mode:"eq"|"amt"|"sh",who:[],parts:{}}],set:[{id,date,from,to,amt,acc}],link,acc,arch}
    Con link attivo: conto "persona" con gid = posizione personale nel gruppo; movimenti generati con gx = id spesa o pagamento */
-var gCur=null,gTab="sp",gxEdit=null,gxPayer=null,gxWho=[],gxMode="eq",gxVals={},gnMem=[];
+var gCur=null,gTab="sp",gxEdit=null,gxPays=[],gxPayVals={},gxWho=[],gxMode="eq",gxVals={},gnMem=[];
 function grps(){return S.grp=S.grp||[]}
 function G(id){return grps().filter(function(g){return g.id===id})[0]}
 function gMe(g){return g.mem.filter(function(m){return m.me})[0]}
@@ -1263,13 +1263,16 @@ function owed(e){var T=c2(e.amt),o={};
   else if(e.mode==="sh")o=gSplit(T,Object.keys(e.parts||{}).map(function(k){return[k,+e.parts[k]||0]}).filter(function(x){return x[1]>0}));
   else o=gSplit(T,(e.who||[]).map(function(k){return[k,1]}));
   return o}
+/* chi ha pagato e quanto (in centesimi): una persona, oppure più persone con e.pays = {id: importo} */
+function paid(e){var o={},k=Object.keys(e.pays||{});if(k.length>1){k.forEach(function(x){var v=c2(e.pays[x]);if(v>0)o[x]=v})}else o[e.payer]=c2(e.amt);return o}
+function payNames(g,e){return Object.keys(paid(e)).map(function(k){return gName(g,k)}).join(" e ")}
 function gNet(g){var n={};g.mem.forEach(function(m){n[m.id]=0});
-  (g.exp||[]).forEach(function(e){n[e.payer]=(n[e.payer]||0)+c2(e.amt);var o=owed(e);Object.keys(o).forEach(function(k){n[k]=(n[k]||0)-o[k]})});
+  (g.exp||[]).forEach(function(e){var p=paid(e);Object.keys(p).forEach(function(k){n[k]=(n[k]||0)+p[k]});var o=owed(e);Object.keys(o).forEach(function(k){n[k]=(n[k]||0)-o[k]})});
   (g.set||[]).forEach(function(s){var v=c2(s.amt);n[s.from]=(n[s.from]||0)+v;n[s.to]=(n[s.to]||0)-v});return n}
 function gPlan(g){var n=gNet(g),cr=[],db=[],out=[];Object.keys(n).forEach(function(k){if(n[k]>0)cr.push([k,n[k]]);else if(n[k]<0)db.push([k,-n[k]])});
   while(cr.length&&db.length){cr.sort(function(a,b){return b[1]-a[1]});db.sort(function(a,b){return b[1]-a[1]});var v=Math.min(cr[0][1],db[0][1]);
     out.push({from:db[0][0],to:cr[0][0],amt:v/100});cr[0][1]-=v;db[0][1]-=v;if(!cr[0][1])cr.shift();if(!db[0][1])db.shift()}return out}
-function gUsed(g,mid){return(g.exp||[]).some(function(e){return e.payer===mid||(e.who||[]).indexOf(mid)>=0||(e.parts&&+e.parts[mid]>0)})||(g.set||[]).some(function(s){return s.from===mid||s.to===mid})}
+function gUsed(g,mid){return(g.exp||[]).some(function(e){return e.payer===mid||paid(e)[mid]>0||(e.who||[]).indexOf(mid)>=0||(e.parts&&+e.parts[mid]>0)})||(g.set||[]).some(function(s){return s.from===mid||s.to===mid})}
 function myAccs(){return S.acc.filter(function(a){return atype(a)!=="persona"&&!a.closed})}
 function accOptsG(sel){return myAccs().map(function(a){return '<option value="'+a.id+'"'+(a.id===sel?" selected":"")+'>'+esc(a.name)+'</option>'}).join("")}
 /* collegamento ai conti personali */
@@ -1277,12 +1280,15 @@ function gAccOf(g){return S.acc.filter(function(a){return a.gid===g.id})[0]}
 function gAcc(g){if(!g.link)return null;var a=gAccOf(g);if(!a){a={id:uid(),name:"👥 "+g.name,type:"persona",gid:g.id,bal:0,fee:{}};S.acc.push(a)}return a}
 function gUnlinkTx(key){S.tx.filter(function(t){return t.gx===key&&t.oid}).forEach(function(t){var i=invByOp(t.oid);if(i){i.ops=ops(i).filter(function(o){return o.id!==t.oid});calc(i)}});
   S.tx=S.tx.filter(function(t){return t.gx!==key})}
-function gSyncExp(g,e){gUnlinkTx(e.id);var me=gMe(g),ga=gAcc(g);if(!ga||!me)return;var m=(owed(e)[me.id]||0)/100,note=e.desc+" · "+g.name,cat=e.cat||"Svago";
-  if(e.payer===me.id){var acc=accById(e.acc)?e.acc:(accById(g.acc)?g.acc:null);if(!acc)return;
-    if(m>0)S.tx.push({id:uid(),date:e.date,type:"out",amt:m,acc:acc,cat:cat,note:note,gx:e.id,gid:g.id});
-    var rest=r2(e.amt-m);if(rest>0)S.tx.push({id:uid(),date:e.date,type:"tr",amt:rest,acc:acc,to:ga.id,cat:"Spese di gruppo",note:note+" · quota degli altri",gx:e.id,gid:g.id});
-    var n1=S.tx.length;perks({type:"out",amt:e.amt,acc:acc,date:e.date,cat:cat});S.tx.slice(n1).forEach(function(t){t.gx=e.id})}
-  else if(m>0)S.tx.push({id:uid(),date:e.date,type:"out",amt:m,acc:ga.id,cat:cat,note:note+" · pagato da "+gName(g,e.payer),gx:e.id,gid:g.id})}
+/* P = quanto ho pagato io, m = la mia quota: dal mio conto escono P; la spesa mia è m; la differenza P-m è credito (o debito) verso il gruppo */
+function gSyncExp(g,e){gUnlinkTx(e.id);var me=gMe(g),ga=gAcc(g);if(!ga||!me)return;var m=(owed(e)[me.id]||0)/100,P=(paid(e)[me.id]||0)/100,note=e.desc+" · "+g.name,cat=e.cat||"Svago",
+    acc=P>0?(accById(e.acc)?e.acc:(accById(g.acc)?g.acc:null)):null,others=payNames(g,e);
+  if(P>0&&!acc)return;
+  var fromMine=acc?Math.min(m,P):0,fromGrp=r2(m-fromMine),extra=r2(P-fromMine);
+  if(fromMine>0)S.tx.push({id:uid(),date:e.date,type:"out",amt:r2(fromMine),acc:acc,cat:cat,note:note,gx:e.id,gid:g.id});
+  if(fromGrp>0)S.tx.push({id:uid(),date:e.date,type:"out",amt:fromGrp,acc:ga.id,cat:cat,note:note+" · pagato da "+others,gx:e.id,gid:g.id});
+  if(extra>0)S.tx.push({id:uid(),date:e.date,type:"tr",amt:extra,acc:acc,to:ga.id,cat:"Spese di gruppo",note:note+" · quota degli altri",gx:e.id,gid:g.id});
+  if(P>0){var n1=S.tx.length;perks({type:"out",amt:P,acc:acc,date:e.date,cat:cat});S.tx.slice(n1).forEach(function(t){t.gx=e.id})}}
 function gSyncSet(g,s){gUnlinkTx(s.id);var me=gMe(g),ga=gAcc(g);if(!ga||!me||(s.from!==me.id&&s.to!==me.id))return;var acc=accById(s.acc)?s.acc:(accById(g.acc)?g.acc:null);if(!acc)return;
   if(s.from===me.id)S.tx.push({id:uid(),date:s.date,type:"tr",amt:s.amt,acc:acc,to:ga.id,cat:"Saldo debito/credito",note:"Pagato a "+gName(g,s.to)+" · "+g.name,gx:s.id,gid:g.id});
   else S.tx.push({id:uid(),date:s.date,type:"tr",amt:s.amt,acc:ga.id,to:acc,cat:"Saldo debito/credito",note:"Ricevuto da "+gName(g,s.from)+" · "+g.name,gx:s.id,gid:g.id})}
@@ -1297,14 +1303,14 @@ function grpList(){var L=grps();if(!L.length)return '<p class="empty">Dividi le 
 /* schermata del gruppo */
 function gTabs(){return '<div class="seg" style="margin:16px 0 8px">'+[["sp","Spese"],["bal","Saldi"],["opt","Impostazioni"]].map(function(x){return '<button type="button" data-gtab="'+x[0]+'" aria-pressed="'+(gTab===x[0])+'">'+x[1]+'</button>'}).join("")+'</div>'}
 function grpHtml(){var g=G(gCur);if(!g)return"";var n=gNet(g),me=gMe(g),mn=me?n[me.id]/100:0,E=g.exp||[],tot=E.reduce(function(s,e){return s+e.amt},0),
-    myShare=me?E.reduce(function(s,e){return s+(owed(e)[me.id]||0)},0)/100:0,myPaid=me?E.filter(function(e){return e.payer===me.id}).reduce(function(s,e){return s+e.amt},0):0,h;
+    myShare=me?E.reduce(function(s,e){return s+(owed(e)[me.id]||0)},0)/100:0,myPaid=me?E.reduce(function(s,e){return s+(paid(e)[me.id]||0)},0)/100:0,h;
   h='<div class="accd-h">'+av(g.name)+'<span><h2 style="margin:0">'+esc(g.name)+'</h2><small class="sbt">'+g.mem.map(function(m){return esc(m.me?"Io":m.name)}).join(", ")+'</small></span></div>'+
     '<p class="big" style="font-size:38px'+(mn<-0.004?';color:var(--out)':mn>0.004?';color:var(--in)':'')+'">'+eur.format(Math.abs(mn))+'</p><p class="sub" style="margin:2px 0 12px">'+(mn>0.004?"ti devono in totale":mn<-0.004?"devi in totale":"sei in pari")+'</p>'+
     '<div class="g2 ivt">'+cell("Spese del gruppo",eur.format(tot))+cell("La tua parte",eur.format(myShare))+cell("Hai pagato",eur.format(myPaid))+cell("Spese registrate",String(E.length))+'</div>'+
     (g.arch?'<p class="hint">Gruppo archiviato: puoi consultarlo e riattivarlo dalle Impostazioni.</p>':'<div class="acts three"><button type="button" data-gxnew="1">+ Spesa</button><button type="button" data-gsnew="1">Pagamento</button><button type="button" data-gshare="1">Condividi</button></div>')+gTabs();
   if(gTab==="sp"){var cur="",L=E.slice().sort(function(a,b){return b.date.localeCompare(a.date)});
     h+=L.length?L.map(function(e){var mh="";if(e.date!==cur){cur=e.date;mh='<div class="mh"><span>'+fmtD(e.date)+'</span><span></span></div>'}var mq=me?(owed(e)[me.id]||0)/100:0;
-      return mh+'<div class="row tap" data-gxe="'+e.id+'"><span class="ent">'+ci(e.cat||"Svago")+'<span>'+esc(e.desc)+'<small>Pagato da '+esc(gName(g,e.payer))+(mq>0?' · tua quota '+eur.format(mq):' · non ti riguarda')+'</small></span></span><b class="amt">'+eur.format(e.amt)+'</b></div>'}).join(""):'<p class="empty">Nessuna spesa. Aggiungi la prima con + Spesa.</p>'}
+      return mh+'<div class="row tap" data-gxe="'+e.id+'"><span class="ent">'+ci(e.cat||"Svago")+'<span>'+esc(e.desc)+'<small>Pagato da '+esc(payNames(g,e))+(mq>0?' · tua quota '+eur.format(mq):' · non ti riguarda')+'</small></span></span><b class="amt">'+eur.format(e.amt)+'</b></div>'}).join(""):'<p class="empty">Nessuna spesa. Aggiungi la prima con + Spesa.</p>'}
   else if(gTab==="bal"){var P=gPlan(g),S2=(g.set||[]).slice().sort(function(a,b){return b.date.localeCompare(a.date)});
     h+='<h2 style="margin-top:14px">Saldi</h2>'+g.mem.map(function(m){var v=(n[m.id]||0)/100;return '<div class="row"><span class="ent">'+av(m.me?"Io":m.name,1)+'<span>'+esc(m.me?"Io":m.name)+'</span></span><b class="'+(v>0.004?"inc":v<-0.004?"out":"")+'">'+(v>0.004?"riceve "+eur.format(v):v<-0.004?"deve "+eur.format(-v):"in pari")+'</b></div>'}).join("")+
       '<h2 style="margin-top:20px">Come pareggiare</h2>'+(P.length?P.map(function(p){return '<div class="row"><span>'+esc(gName(g,p.from))+' → '+esc(gName(g,p.to))+'<small>'+eur.format(p.amt)+'</small></span>'+(g.arch?'':'<button type="button" data-gsx="'+p.from+'|'+p.to+'|'+p.amt+'">Segna pagato</button>')+'</div>'}).join("")+'<p class="hint">Il numero minimo di pagamenti per chiudere i conti del gruppo.</p>':'<p class="empty">Siete tutti in pari 🎉</p>')+
@@ -1323,8 +1329,9 @@ function gnRender(){$("gnMem").innerHTML=gnMem.length?gnMem.map(function(n,i){re
 function gnAddName(){var v=$("gnAdd").value.trim();if(!v)return;if(v.toLowerCase()!=="io"&&gnMem.map(function(x){return x.toLowerCase()}).indexOf(v.toLowerCase())<0)gnMem.push(v);$("gnAdd").value="";gnRender();$("gnAdd").focus()}
 /* spesa del gruppo */
 function gxBuild(){var g=G(gCur);if(!g)return;var me=gMe(g);
-  $("gxPay").innerHTML=g.mem.map(function(m){return '<button type="button" data-gpay="'+m.id+'" aria-pressed="'+(gxPayer===m.id)+'">'+esc(m.me?"Io":m.name)+'</button>'}).join("");
-  $("wGxAcc").hidden=!(g.link&&me&&gxPayer===me.id);
+  $("gxPay").innerHTML=g.mem.map(function(m){return '<button type="button" data-gpay="'+m.id+'" aria-pressed="'+(gxPays.indexOf(m.id)>=0)+'">'+esc(m.me?"Io":m.name)+'</button>'}).join("")+
+    (gxPays.length>1?'<div style="flex-basis:100%;margin-top:6px">'+gxPays.map(function(k){return '<label style="flex-direction:row;align-items:center;gap:8px;margin-bottom:6px"><span style="flex:1;color:var(--ink)">Ha pagato '+esc(gName(g,k))+'</span><input type="number" min="0" step="0.01" inputmode="decimal" data-gpv="'+k+'" value="'+esc(gxPayVals[k]||"")+'" style="width:110px" placeholder="€"></label>'}).join("")+'</div>':'<small class="lbl" style="flex-basis:100%">Se il conto l’hanno pagato più persone, tocca più nomi.</small>');
+  $("wGxAcc").hidden=!(g.link&&me&&gxPays.indexOf(me.id)>=0);
   document.querySelectorAll("[data-gm]").forEach(function(b){b.setAttribute("aria-pressed",b.getAttribute("data-gm")===gxMode)});
   var h;if(gxMode==="eq")h='<div class="chips">'+g.mem.map(function(m){return '<button type="button" data-gwho="'+m.id+'" aria-pressed="'+(gxWho.indexOf(m.id)>=0)+'">'+esc(m.me?"Io":m.name)+'</button>'}).join("")+'</div>';
   else h=g.mem.map(function(m){var v=gxVals[m.id];if(v===undefined)v=gxMode==="sh"?"1":"";return '<label style="flex-direction:row;align-items:center;gap:8px;margin-bottom:6px"><span style="flex:1;color:var(--ink)">'+esc(m.me?"Io":m.name)+'</span><input type="number" min="0" step="'+(gxMode==="sh"?"1":"0.01")+'" inputmode="decimal" data-gv="'+m.id+'" value="'+esc(v)+'" style="width:110px" placeholder="'+(gxMode==="sh"?"quote":"€")+'"></label>'}).join("");
@@ -1334,13 +1341,14 @@ function gxCur(){var e={amt:parseFloat($("gxAmt").value)||0,mode:gxMode,who:gxWh
 function gxRem(){var g=G(gCur),e,A,t="";if(!g)return;e=gxCur();A=e.amt;
   if(gxMode==="amt"){var s=Object.keys(e.parts).reduce(function(x,k){return x+c2(e.parts[k])},0),d=c2(A)-s;t=!A?"Scrivi l'importo, poi quanto spetta a ciascuno.":d===0?"✓ Importo diviso per intero.":(d>0?"Mancano ":"Eccedenza di ")+eur.format(Math.abs(d)/100)+"."}
   else{var o=owed(e),ks=Object.keys(o);t=!A?"Scrivi l'importo per vedere le quote.":!ks.length?"Scegli almeno una persona.":ks.map(function(k){return gName(g,k)+" "+eur.format(o[k]/100)}).join(" · ")}
+  if(gxPays.length>1&&A){var ps=gxPays.reduce(function(x,k){return x+c2(gxPayVals[k])},0),pd=c2(A)-ps;t+=" — Pagato: "+(pd===0?"✓ "+eur.format(A):pd>0?"mancano "+eur.format(pd/100):"eccedenza di "+eur.format(-pd/100))}
   $("gxRem").textContent=t}
 function openGx(eid){var g=G(gCur);if(!g)return;var e=eid?(g.exp||[]).filter(function(x){return x.id===eid})[0]:null,me=gMe(g);gxEdit=e?e.id:null;
   $("gxT").textContent=e?"Modifica spesa":"Nuova spesa";$("gxSub").textContent=e?"Salva modifiche":"Aggiungi spesa";$("gxDel").hidden=!e;
   $("gxAmt").value=e?e.amt:"";$("gxDesc").value=e?e.desc:"";$("gxDate").value=e?e.date:today;
   $("gxCat").innerHTML=exCats().map(function(c){return '<option>'+esc(c)+'</option>'}).join("");$("gxCat").value=e&&e.cat&&exCats().indexOf(e.cat)>=0?e.cat:(exCats().indexOf("Svago")>=0?"Svago":exCats()[0]);
   $("gxAcc").innerHTML=accOptsG(e&&e.acc?e.acc:(g.acc||S.lastAcc));
-  gxPayer=e?e.payer:(me?me.id:g.mem[0].id);gxMode=e?e.mode:"eq";gxWho=e&&e.who&&e.who.length?e.who.slice():g.mem.map(function(m){return m.id});gxVals={};
+  gxPays=e?Object.keys(paid(e)):[me?me.id:g.mem[0].id];gxPayVals={};if(e&&gxPays.length>1)gxPays.forEach(function(k){gxPayVals[k]=String(e.pays[k])});gxMode=e?e.mode:"eq";gxWho=e&&e.who&&e.who.length?e.who.slice():g.mem.map(function(m){return m.id});gxVals={};
   if(e&&e.mode!=="eq")Object.keys(e.parts||{}).forEach(function(k){gxVals[k]=String(e.parts[k])});
   if(e&&e.mode==="sh")g.mem.forEach(function(m){if(gxVals[m.id]===undefined)gxVals[m.id]="0"});
   openSheet("c-gx");gxBuild()}
@@ -1363,7 +1371,7 @@ document.addEventListener("click",function(e){var t=e.target,b=t.closest&&t.clos
   if(A("data-gopen")){openGrp(A("data-gopen"),"sp");return}
   if(b.id==="gnAddB"){gnAddName();return}
   if(A("data-gnx")!==null){gnMem.splice(+A("data-gnx"),1);gnRender();return}
-  if(A("data-gpay")){gxPayer=A("data-gpay");gxBuild();return}
+  if(A("data-gpay")){var pk=A("data-gpay"),pi=gxPays.indexOf(pk);if(pi>=0)gxPays.splice(pi,1);else gxPays.push(pk);gxBuild();return}
   if(A("data-gwho")){var w=A("data-gwho"),i=gxWho.indexOf(w);if(i>=0)gxWho.splice(i,1);else gxWho.push(w);gxBuild();return}
   if(A("data-gm")){var nm=A("data-gm");if(nm!==gxMode){gxMode=nm;gxVals={}}gxBuild();return}
   if(!g)return;
@@ -1380,7 +1388,7 @@ document.addEventListener("click",function(e){var t=e.target,b=t.closest&&t.clos
   if(A("data-gdel")){snap();gUnlinkAll(g);var ga=gAccOf(g);if(ga){S.tx=S.tx.filter(function(x){return x.acc!==ga.id&&x.to!==ga.id});S.acc=S.acc.filter(function(x){return x!==ga})}S.grp=grps().filter(function(x){return x!==g});gCur=null;closeSheet();save();render();return}
   if(b.id==="gxDel"&&gxEdit){snap();var xid=gxEdit;g.exp=(g.exp||[]).filter(function(x){return x.id!==xid});gUnlinkTx(xid);gxEdit=null;save();render();openGrp(g.id,"sp");return}});
 document.addEventListener("keydown",function(e){if(e.key!=="Enter")return;if(e.target.id==="gnAdd"){e.preventDefault();gnAddName()}else if(e.target.id==="gmAdd"){e.preventDefault();var k=document.querySelector("[data-gmadd]");if(k)k.click()}});
-document.addEventListener("input",function(e){var t=e.target;if(t.hasAttribute&&t.hasAttribute("data-gv")){gxVals[t.getAttribute("data-gv")]=t.value;gxRem()}else if(t.id==="gxAmt")gxRem()});
+document.addEventListener("input",function(e){var t=e.target;if(t.hasAttribute&&t.hasAttribute("data-gv")){gxVals[t.getAttribute("data-gv")]=t.value;gxRem()}else if(t.hasAttribute&&t.hasAttribute("data-gpv")){gxPayVals[t.getAttribute("data-gpv")]=t.value;gxRem()}else if(t.id==="gxAmt")gxRem()});
 document.addEventListener("change",function(e){var t=e.target,g=G(gCur);if(t.id==="gnLink"){gnRender();return}if(t.id==="gsFrom"||t.id==="gsTo"){gsUpd();return}if(!g||!t.hasAttribute)return;
   if(t.hasAttribute("data-gren")){var v=t.value.trim();if(v){g.name=v;var a=gAccOf(g);if(a)a.name="👥 "+v;save();render();openGrp(g.id,"opt")}return}
   if(t.hasAttribute("data-gmr")){var m=g.mem.filter(function(x){return x.id===t.getAttribute("data-gmr")})[0],nv=t.value.trim();if(m&&nv){m.name=nv;gResync(g);save();render();openGrp(g.id,"opt")}return}
@@ -1392,11 +1400,13 @@ $("fGnew").onsubmit=function(e){e.preventDefault();var n=$("gnName").value.trim(
   grps().push(g);if(g.link)gAcc(g);save();render();openGrp(g.id,"sp")};
 $("fGx").onsubmit=function(e){e.preventDefault();var g=G(gCur);if(!g)return;var A=Math.round((parseFloat($("gxAmt").value)||0)*100)/100,d=$("gxDesc").value.trim(),c=gxCur();
   function no(m){$("gxRem").textContent="⚠︎ "+m;subFlag=false}
-  if(!(A>0))return no("Scrivi un importo.");if(!d)return no("Scrivi una descrizione.");if(!gxPayer)return no("Scegli chi ha pagato.");
+  if(!(A>0))return no("Scrivi un importo.");if(!d)return no("Scrivi una descrizione.");if(!gxPays.length)return no("Scegli chi ha pagato.");
+  var multi=gxPays.length>1,pays={};if(multi){gxPays.forEach(function(k){var v=Math.round((parseFloat(gxPayVals[k])||0)*100)/100;if(v>0)pays[k]=v});
+    if(Object.keys(pays).reduce(function(x,k){return x+c2(pays[k])},0)!==c2(A))return no("Quanto ha pagato ciascuno deve fare in totale "+eur.format(A)+".")}
   if(gxMode==="eq"&&!gxWho.length)return no("Scegli almeno una persona con cui dividere.");
   if(gxMode==="amt"&&Object.keys(c.parts).reduce(function(x,k){return x+c2(c.parts[k])},0)!==c2(A))return no("La somma degli importi deve essere "+eur.format(A)+".");
   if(gxMode==="sh"&&!Object.keys(c.parts).length)return no("Assegna almeno una quota.");
-  var me=gMe(g),ex={id:gxEdit||uid(),date:$("gxDate").value||today,desc:d,amt:A,payer:gxPayer,acc:me&&gxPayer===me.id?$("gxAcc").value:null,cat:$("gxCat").value,mode:gxMode,who:gxMode==="eq"?gxWho.slice():[],parts:gxMode==="eq"?{}:c.parts};
+  var me=gMe(g),ex={id:gxEdit||uid(),date:$("gxDate").value||today,desc:d,amt:A,payer:gxPays[0],pays:multi?pays:undefined,acc:me&&gxPays.indexOf(me.id)>=0?$("gxAcc").value:null,cat:$("gxCat").value,mode:gxMode,who:gxMode==="eq"?gxWho.slice():[],parts:gxMode==="eq"?{}:c.parts};
   if(ex.acc)S.lastAcc=ex.acc;g.exp=g.exp||[];var ix=g.exp.findIndex(function(x){return x.id===ex.id});if(ix>=0)g.exp[ix]=ex;else g.exp.push(ex);
   perkMsg=[];gSyncExp(g,ex);var L=perkMsg;perkMsg=null;gxEdit=null;save();render();openGrp(g.id,"sp");if(L&&L.length)perkToast(L)};
 $("fGs").onsubmit=function(e){e.preventDefault();var g=G(gCur);if(!g)return;var f=$("gsFrom").value,t=$("gsTo").value,A=Math.round((parseFloat($("gsAmt").value)||0)*100)/100;
