@@ -1045,7 +1045,8 @@ render();
 <script>
 /* ===== Versione app (PWA): backup su file e funzionamento offline ===== */
 (function(){
-  var box=document.getElementById("bImp");if(!box)return;box=box.parentNode;
+  var box=document.getElementById("bImp"),app=/\.github\.io$/.test(location.hostname)||location.protocol==="file:";
+  if(box&&app){box=box.parentNode;
   box.insertAdjacentHTML("beforeend",'<button type="button" id="bFile">Salva backup su file</button><button type="button" id="bOpen">Apri backup da file</button><input type="file" id="bIn" accept=".json,application/json,text/plain" hidden>');
   document.getElementById("bFile").addEventListener("click",function(){
     var name="kibby-backup-"+today+".json",data=JSON.stringify(S),blob=new Blob([data],{type:"application/json"});
@@ -1055,7 +1056,7 @@ render();
     setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},1000)});
   document.getElementById("bOpen").addEventListener("click",function(){document.getElementById("bIn").click()});
   document.getElementById("bIn").addEventListener("change",function(e){var f=e.target.files&&e.target.files[0];if(!f)return;
-    var r=new FileReader();r.onload=function(){$("bTxt").value=String(r.result);$("bImp").click()};r.readAsText(f);e.target.value=""});
+    var r=new FileReader();r.onload=function(){$("bTxt").value=String(r.result);$("bImp").click()};r.readAsText(f);e.target.value=""});}
   if(window.navigator.standalone||matchMedia("(display-mode: standalone)").matches){try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}}
   /* il service worker serve solo all'app installata (GitHub Pages), non dentro claude.ai */
   try{if("serviceWorker" in navigator&&/\.github\.io$/.test(location.hostname)){navigator.serviceWorker.register("sw.js").then(function(r){
