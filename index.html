@@ -269,6 +269,12 @@ details.mo>div{padding:12px 2px 0}
   <label class="full" id="wGnAcc">Conto con cui paghi di solito<select id="gnAcc"></select></label>
   <p class="hint full" id="gnHint"></p>
   <button class="primary full" type="submit">Crea gruppo</button></form></div>
+<div class="card fc" id="c-imp"><h2>Importa estratto conto</h2>
+  <p class="hint">Scarica dalla tua banca l'elenco dei movimenti in formato CSV (da Excel: File → Salva con nome → CSV) e caricalo qui. Prima di salvare controlli tutto.</p>
+  <div class="g2" style="margin-top:10px"><label>Sul conto<select id="impAcc"></select></label><label>File della banca<input type="file" id="impF" accept=".csv,.txt,.tsv,.xls,.htm,.html,text/csv,text/plain"></label>
+    <details class="full mo"><summary><span>Oppure incolla il testo copiato</span><span class="mo-t">Apri</span></summary><div><textarea id="impTxt" rows="5" style="width:100%;font:13px monospace;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:10px" placeholder="Data;Descrizione;Importo"></textarea><button type="button" id="impGo" style="margin-top:8px">Leggi il testo</button></div></details></div>
+  <p class="hint" id="impMsg"></p><div id="impMap"></div><div id="impList"></div>
+  <button class="primary" type="button" id="impSave" hidden style="margin-top:12px">Importa</button></div>
 <div class="card fc" id="c-grp"><div id="grpBody"></div></div>
 <div class="card fc" id="c-gx"><h2 id="gxT">Nuova spesa</h2><form id="fGx" class="g2">
   <label class="full">Importo (€)<input id="gxAmt" class="amtin" type="number" inputmode="decimal" step="0.01" min="0" required placeholder="0,00"></label>
@@ -307,7 +313,7 @@ details.mo>div{padding:12px 2px 0}
 
 <section id="p-tx" hidden>
   <div class="card" id="cGrp"><h2 style="display:flex;justify-content:space-between;align-items:center">Gruppi di spesa <button type="button" data-open="c-gnew">+ Nuovo</button></h2><div id="lGrp"></div></div>
-  <div class="card"><h2 style="display:flex;justify-content:space-between;align-items:center">Movimenti <button type="button" data-open="c-fam">Famiglia</button> <button type="button" data-open="c-cat">Categorie</button></h2>
+  <div class="card"><h2 style="display:flex;justify-content:space-between;align-items:center">Movimenti <button type="button" data-open="c-fam">Famiglia</button> <button type="button" data-open="c-cat">Categorie</button> <button type="button" data-open="c-imp">Importa</button></h2>
 <div class="g2" style="margin-bottom:8px"><input id="fQ" placeholder="Cerca movimenti…"><select id="fM"></select><select id="fS" style="grid-column:1/-1"><option value="d">Più recenti</option><option value="a">Per importo</option><option value="n">Alfabetico</option></select></div><div id="lTx"></div></div>
 </section>
 
@@ -1428,6 +1434,58 @@ document.addEventListener("click",function(e){var b=e.target.closest&&e.target.c
 var _pplG=people;people=function(){return _pplG().filter(function(a){return !a.gid})};
 var _prG=personRow;personRow=function(a){if(!a.gid)return _prG(a);var b=bal(a);
   return '<div class="row tap" data-gopen="'+a.gid+'"><span class="ent">'+av(a.name.replace("👥 ",""))+'<span>'+esc(a.name)+'<small>'+(b>0.004?"Ti devono "+eur.format(b):b<-0.004?"Devi "+eur.format(-b):"In pari")+' · gruppo di spesa</small></span></span><b class="'+(b<0?"out":"inc")+'">'+eur.format(b)+'</b></div>'};
+/* ===== Importazione dell'estratto conto (CSV, testo incollato o tabella HTML esportata come .xls) ===== */
+var impRows=[],impHead=-1,impCols={d:-1,a:-1,i:-1,o:-1,t:-1},impItems=[];
+function impCSV(txt){var L=txt.replace(/^\ufeff/,"").split(/\r?\n/).filter(function(l){return l.trim()}),s=L.slice(0,8).join("\n"),best=";",bc=-1;
+  [";",",","\t","|"].forEach(function(d){var c=s.split(d).length;if(c>bc){bc=c;best=d}});
+  return L.map(function(l){var out=[],cur="",q=false;for(var i=0;i<l.length;i++){var ch=l[i];if(q){if(ch==='"'){if(l[i+1]==='"'){cur+='"';i++}else q=false}else cur+=ch}else if(ch==='"')q=true;else if(ch===best){out.push(cur.trim());cur=""}else cur+=ch}out.push(cur.trim());return out})}
+function impHTML(txt){try{var d=new DOMParser().parseFromString(txt,"text/html");return Array.prototype.map.call(d.querySelectorAll("tr"),function(tr){return Array.prototype.map.call(tr.querySelectorAll("td,th"),function(c){return c.textContent.replace(/\s+/g," ").trim()})}).filter(function(r){return r.some(function(c){return c})})}catch(e){return[]}}
+function impDate(s){s=String(s||"").trim();var m=s.match(/^(\d{4})[\-\/.](\d{1,2})[\-\/.](\d{1,2})/);if(m)return m[1]+"-"+pad(+m[2])+"-"+pad(+m[3]);
+  m=s.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})/);if(!m)return null;var y=+m[3];if(y<100)y+=2000;if(+m[2]>12||+m[1]>31)return null;return y+"-"+pad(+m[2])+"-"+pad(+m[1])}
+function impNum(s){s=String(s||"").replace(/\s|€|eur/gi,"");if(!s)return NaN;var neg=/^\(.*\)$/.test(s)||/-$/.test(s);s=s.replace(/[()]/g,"").replace(/-$/,"");
+  var c=s.lastIndexOf(","),p=s.lastIndexOf(".");if(c>=0&&p>=0)s=c>p?s.replace(/\./g,"").replace(",","."):s.replace(/,/g,"");else if(c>=0)s=s.replace(/\./g,"").replace(",",".");else if(/^-?\d{1,3}(\.\d{3})+$/.test(s))s=s.replace(/\./g,"");
+  var v=parseFloat(s);return isNaN(v)?NaN:(neg?-Math.abs(v):v)}
+var IMPK={d:/^data|date|valuta|giorno/i,a:/importo|amount|ammontare|valore|movimento/i,i:/entrat|avere|accredit|credit|in$/i,o:/uscit|dare|addebit|debit|out$/i,t:/descri|causale|dettagl|benefic|operazione|description|controparte|esercente|motivo/i};
+function impGuess(){impHead=-1;for(var r=0;r<Math.min(impRows.length,20);r++){var row=impRows[r],hits=0;row.forEach(function(c){Object.keys(IMPK).forEach(function(k){if(IMPK[k].test(c))hits++})});if(hits>=2){impHead=r;break}}
+  impCols={d:-1,a:-1,i:-1,o:-1,t:-1};var H=impHead>=0?impRows[impHead]:[];
+  H.forEach(function(c,i){["d","i","o","a","t"].forEach(function(k){if(impCols[k]<0&&IMPK[k].test(c)&&!(k==="a"&&(IMPK.i.test(c)||IMPK.o.test(c)))&&!(k==="d"&&impCols.d>=0))impCols[k]=i})});
+  var sample=impRows.slice(impHead+1,impHead+6),n=(impRows[impHead+1]||[]).length;
+  if(impCols.d<0)for(var j=0;j<n;j++)if(sample.length&&sample.every(function(rw){return impDate(rw[j])})){impCols.d=j;break}
+  if(impCols.a<0&&impCols.i<0&&impCols.o<0)for(var k=n-1;k>=0;k--)if(k!==impCols.d&&sample.length&&sample.every(function(rw){return !isNaN(impNum(rw[k]))})){impCols.a=k;break}
+  if(impCols.t<0){var bl=-1,bi=-1;for(var t=0;t<n;t++){if(t===impCols.d||t===impCols.a)continue;var ln=sample.reduce(function(s,rw){return s+String(rw[t]||"").length},0);if(ln>bl){bl=ln;bi=t}}impCols.t=bi}}
+function impSug(desc,type){var cl=catsFor(type),b=BR(desc),c="",sub="";
+  if(b){Object.keys(S.sub||{}).forEach(function(k){var m=(S.sub[k]||[]).filter(function(x){var bb=BR(x);return bb&&bb[0]===b[0]})[0];if(m&&cl.indexOf(k)>=0){c=k;sub=m}});if(!c&&BCAT[b[0]]&&cl.indexOf(BCAT[b[0]])>=0)c=BCAT[b[0]]}
+  if(!c){var lv=nz(desc).split(/\s+/).filter(function(w){return w.length>3}).slice(0,2).join(" ");if(lv){var m2=S.tx.slice().reverse().filter(function(t){return t.type===type&&t.note&&!t.auto&&nz(t.note).indexOf(lv)>=0})[0];if(m2&&cl.indexOf(m2.cat)>=0){c=m2.cat;sub=m2.sub||""}}}
+  if(!c){var n=nz(desc);if(type==="in"&&/stipend|emolument|retribuz|pension/.test(n))c="Stipendio/Pensione";else if(type==="in"&&/rimbors|refund|storno|\breso\b/.test(n))c="Rimborsi";else if(type==="in"&&/cashback/.test(n))c="Cashback";else if(/interess/.test(n))c=type==="in"?"Interessi":"";else if(/commission|canone|bollo|imposta/.test(n))c="Commissioni e costi";else if(!b){var r=cm(desc);if(r){var hit=cl.filter(function(x){var rr=cm(x);return rr&&rr[1]===r[1]})[0];if(hit)c=hit}}}
+  /* se non c'è un indizio: la categoria che usi più spesso, altrimenti Svago (spese) o la prima delle entrate */
+  if(!c||cl.indexOf(c)<0){var cn={};S.tx.forEach(function(t){if(t.type===type&&!t.auto&&cl.indexOf(t.cat)>=0)cn[t.cat]=(cn[t.cat]||0)+1});var top=Object.keys(cn).sort(function(a,b2){return cn[b2]-cn[a]})[0];c=top||(type==="out"&&cl.indexOf("Svago")>=0?"Svago":cl[0])}return[c,sub]}
+/* prelievo al bancomat: giroconto verso il primo conto contanti */
+function impCash(desc,type,acc){if(type!=="out"||!/prelievo|prelev|bancomat|\batm\b|withdrawal/.test(nz(desc)))return null;var c=S.acc.filter(function(a){return atype(a)==="contanti"&&!a.closed&&a.id!==acc})[0];return c?c.id:null}
+function impBuild(){var acc=$("impAcc").value;impItems=[];
+  impRows.slice(impHead+1).forEach(function(rw){var d=impDate(rw[impCols.d]);if(!d)return;var v;
+    if(impCols.a>=0)v=impNum(rw[impCols.a]);else{var a=impNum(rw[impCols.i]),b=impNum(rw[impCols.o]);v=(isNaN(a)?0:Math.abs(a))-(isNaN(b)?0:Math.abs(b))}
+    if(isNaN(v)||Math.abs(v)<0.005)return;var type=v<0?"out":"in",amt=Math.round(Math.abs(v)*100)/100,desc=String(rw[impCols.t]||"").replace(/\s+/g," ").trim().slice(0,60)||"Movimento importato",
+      dup=S.tx.some(function(t){return t.acc===acc&&t.date===d&&(t.type===type||t.type==="tr")&&Math.abs(t.amt-amt)<0.005}),sg=impSug(desc,type),cash=impCash(desc,type,acc);if(cash)sg=["__tr",""];
+    impItems.push({date:d,amt:amt,type:type,desc:desc,cat:sg[0],sub:sg[1],cash:cash,dup:dup,on:!dup})});impRender()}
+function impMapHtml(){var H=impHead>=0?impRows[impHead]:(impRows[0]||[]).map(function(c,i){return "Colonna "+(i+1)}),o=function(k,none){return '<select data-impcol="'+k+'"><option value="-1">'+none+'</option>'+H.map(function(h,i){return '<option value="'+i+'"'+(impCols[k]===i?" selected":"")+'>'+esc(h||("Colonna "+(i+1)))+'</option>'}).join("")+'</select>'};
+  return '<details class="mo" style="margin:8px 0"><summary><span>Colonne riconosciute</span><span class="mo-t">Modifica</span></summary><div class="g2"><label>Data'+o("d","—")+'</label><label>Descrizione'+o("t","—")+'</label><label>Importo (con segno)'+o("a","Non c\'è")+'</label><label>Oppure entrate'+o("i","—")+'</label><label class="full">e uscite'+o("o","—")+'</label></div></details>'}
+function impRender(){$("impMap").innerHTML=impRows.length?impMapHtml():"";var on=impItems.filter(function(x){return x.on}),dn=impItems.filter(function(x){return x.dup}).length,ti=0,to=0;on.forEach(function(x){if(x.type==="in")ti+=x.amt;else to+=x.amt});
+  $("impMsg").textContent=impRows.length?(impItems.length?impItems.length+" movimenti letti"+(dn?", "+dn+" già presenti (esclusi)":"")+". Selezionati: "+on.length+" · entrate "+eur.format(ti)+" · uscite "+eur.format(to)+".":"Non trovo movimenti: controlla le colonne riconosciute qui sotto."):"";
+  $("impList").innerHTML=impItems.slice(0,400).map(function(x,i){return '<div class="row" style="align-items:flex-start'+(x.on?'':';opacity:.5')+'"><input type="checkbox" data-impon="'+i+'"'+(x.on?" checked":"")+' aria-label="Includi" style="margin-top:4px"><span style="flex:1;min-width:0"><span style="display:flex;justify-content:space-between;gap:8px"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(x.desc)+'</span><b class="'+(x.type==="in"?"inc":"out")+'" style="white-space:nowrap">'+(x.type==="in"?"+":"−")+eur.format(x.amt)+'</b></span><small>'+fmtD(x.date)+(x.dup?' · già presente':'')+'</small>'+
+    '<select data-impcat="'+i+'" style="margin-top:6px;padding:8px">'+(x.cash?'<option value="__tr"'+(x.cat==="__tr"?" selected":"")+'>↔ Prelievo: giroconto su «'+esc(accName(x.cash))+'»</option>':'')+catsFor(x.type).map(function(c){return '<option'+(c===x.cat?" selected":"")+'>'+esc(c)+'</option>'}).join("")+'</select></span></div>'}).join("")+(impItems.length>400?'<p class="hint">Mostrati i primi 400: importa e ricarica il file per gli altri.</p>':'');
+  $("impSave").hidden=!on.length;$("impSave").textContent="Importa "+on.length+(on.length===1?" movimento":" movimenti")}
+function impLoad(txt){impRows=/<table|<tr/i.test(txt)?impHTML(txt):impCSV(txt);if(!impRows.length){impItems=[];impRender();$("impMsg").textContent="File vuoto o non leggibile. Se è un Excel (.xlsx), aprilo e salvalo come CSV.";return}impGuess();impBuild()}
+var _osI=openSheet;openSheet=function(id){_osI(id);if(id==="c-imp"){$("impAcc").innerHTML=accOptsG(S.lastAcc);$("impF").value="";$("impTxt").value="";impRows=[];impItems=[];impRender()}};
+document.addEventListener("change",function(e){var t=e.target;
+  if(t.id==="impF"){var f=t.files&&t.files[0];if(!f)return;if(/\.xlsx$/i.test(f.name)){$("impMsg").textContent="I file .xlsx non si possono leggere direttamente: aprilo in Excel o Numbers ed esportalo come CSV.";return}var r=new FileReader();r.onload=function(){impLoad(String(r.result))};r.readAsText(f);return}
+  if(t.id==="impAcc"&&impRows.length){impBuild();return}
+  if(t.hasAttribute&&t.hasAttribute("data-impcol")){impCols[t.getAttribute("data-impcol")]=+t.value;if(t.getAttribute("data-impcol")==="a"&&+t.value>=0){impCols.i=-1;impCols.o=-1}impBuild();return}
+  if(t.hasAttribute&&t.hasAttribute("data-impon")){var it=impItems[+t.getAttribute("data-impon")];if(it){it.on=t.checked;impRender()}return}
+  if(t.hasAttribute&&t.hasAttribute("data-impcat")){var it2=impItems[+t.getAttribute("data-impcat")];if(it2){it2.cat=t.value;it2.sub=""}return}});
+document.addEventListener("click",function(e){var t=e.target;if(t.id==="impGo"){impLoad($("impTxt").value);return}
+  if(t.id==="impSave"){var acc=$("impAcc").value,on=impItems.filter(function(x){return x.on});if(!on.length||!accById(acc))return;snap();
+    on.forEach(function(x){if(x.cat==="__tr"&&x.cash)S.tx.push({id:uid(),date:x.date,type:"tr",amt:x.amt,acc:acc,to:x.cash,cat:"Giroconto",note:x.desc,imp:1});else S.tx.push({id:uid(),date:x.date,type:x.type,amt:x.amt,acc:acc,cat:x.cat==="__tr"?catsFor(x.type)[0]:x.cat,sub:x.sub||"",who:mem()[0],note:x.desc,imp:1})});
+    S.lastAcc=acc;save();closeSheet();render();$("st").textContent="Importati "+on.length+" movimenti su «"+accName(acc)+"»."}});
 var _rG=render;render=function(a){_rG(a);$("lGrp").innerHTML=grpList();refreshGrp()};
 /* render: salva il punto di oggi nello storico (non prima della prima sincronizzazione) e aggiorna le challenge */
 var _rHs=render;render=function(a){if(histSnap()&&(!ref||!first))save();_rHs(a);$("hCh").innerHTML=chHtml()};
