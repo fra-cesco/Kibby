@@ -276,6 +276,7 @@ details.mo>div{padding:12px 2px 0}
   <p class="hint" id="impMsg"></p><div id="impMap"></div><div id="impList"></div>
   <button class="primary" type="button" id="impSave" hidden style="margin-top:12px">Importa</button></div>
 <div class="card fc" id="c-stat"><div id="statBody"></div></div>
+<div class="card fc" id="c-bud"><div id="budBody"></div></div>
 <div class="card fc" id="c-grp"><div id="grpBody"></div></div>
 <div class="card fc" id="c-gx"><h2 id="gxT">Nuova spesa</h2><form id="fGx" class="g2">
   <label class="full">Importo (€)<input id="gxAmt" class="amtin" type="number" inputmode="decimal" step="0.01" min="0" required placeholder="0,00"></label>
@@ -296,6 +297,7 @@ details.mo>div{padding:12px 2px 0}
   <div class="card hero"><div class="lbl">Patrimonio netto</div><p class="big" id="nw"></p>
     <div id="nwBar" class="nwbar"></div><div class="g2" style="margin-top:12px"><div class="tapb" data-go="acc"><div class="lbl">Liquidità ›</div><b id="liq"></b></div><div class="tapb" data-go="inv"><div class="lbl">Investito ›</div><b id="invt"></b></div></div></div>
   <div class="card"><h2 class="hgo" data-go="tx">Questo mese</h2><div class="g2 tapb" data-go="tx"><div><div class="lbl">Entrate</div><b class="inc" id="min"></b></div><div><div class="lbl">Uscite</div><b class="out" id="mout"></b></div></div><button type="button" data-open="c-stat" style="margin-top:12px;width:100%">📊 Statistiche e report</button></div>
+  <div class="card" id="cBud"><h2 style="display:flex;justify-content:space-between;align-items:center">Budget del mese <button type="button" data-open="c-bud">Imposta</button></h2><div id="hBud"></div></div>
   <div class="card"><h2 class="hgo" data-go="tx">Prossime scadenze (30 giorni)</h2><div id="hDue"></div></div>
   <div class="card"><h2 class="hgo" data-go="tx">Spese per categoria</h2><div id="hCat"></div></div>
   <div class="card" id="cWho"><h2>Spese per persona</h2><div id="hWho"></div></div>
@@ -1251,7 +1253,7 @@ function cbUI(a,f){if(!perkOk(a))return"";function inp(k,l,mx){return '<label>'+
 var perkMsg=null,perkT=null;
 function pmsg(s){if(perkMsg)perkMsg.push(s)}
 function perkToast(L){var el=$("ptoast");if(!el){document.body.insertAdjacentHTML("beforeend",'<div id="ptoast" role="status" style="position:fixed;left:16px;right:16px;bottom:calc(92px + env(safe-area-inset-bottom,0px));z-index:61;background:var(--hero);color:var(--heroink);border-radius:16px;padding:12px 16px;font-size:14px;line-height:1.4;box-shadow:0 10px 26px -8px rgba(0,0,0,.4)"></div>');el=$("ptoast");el.onclick=function(){el.hidden=true}}
-  el.innerHTML=L.map(function(s){return esc(s)}).join("<br>");el.hidden=false;clearTimeout(perkT);perkT=setTimeout(function(){el.hidden=true},6000)}
+  el.innerHTML=L.map(function(s){return esc(s)}).join("<br>");el.hidden=false;el.setAttribute("data-at",Date.now());clearTimeout(perkT);perkT=setTimeout(function(){el.hidden=true},6000)}
 document.addEventListener("submit",function(e){if(e.target.id!=="fTx")return;perkMsg=[];setTimeout(function(){var L=perkMsg;perkMsg=null;if(L&&L.length)perkToast(L)},0)},true);
 /* ===== Gruppi di spesa (vacanze, cene, casa condivisa) =====
    S.grp[] = {id,name,mem:[{id,name,me}],exp:[{id,date,desc,amt,payer,acc,cat,mode:"eq"|"amt"|"sh",who:[],parts:{}}],set:[{id,date,from,to,amt,acc}],link,acc,arch}
@@ -1523,6 +1525,27 @@ document.addEventListener("change",function(e){if(e.target.hasAttribute&&e.targe
 document.addEventListener("click",function(e){if(!(e.target.closest&&e.target.closest("[data-stshare]")))return;var t=stShareTxt();
   if(navigator.share){navigator.share({title:"Riepilogo "+stY,text:t}).catch(function(){});return}
   try{navigator.clipboard.writeText(t).then(function(){perkToast(["Riepilogo copiato: incollalo dove vuoi."])},function(){$("bTxt").value=t;openSheet("c-bak")})}catch(x){$("bTxt").value=t;openSheet("c-bak")}});
+/* ===== Budget mensili per categoria: S.bud = {categoria: limite mensile} ===== */
+function budSpent(c,pref){pref=pref||today.slice(0,7);return S.tx.reduce(function(s,t){return t.type==="out"&&t.cat===c&&t.date.indexOf(pref)===0&&t.date<=today?s+t.amt:s},0)}
+function budAvg(c){var s=0;for(var i=1;i<=3;i++)s+=budSpent(c,addM(today.slice(0,7)+"-01",-i).slice(0,7));return s/3}
+function budCol(p){return p>1?"var(--out)":p>=.8?"var(--warn)":"var(--pos)"}
+function budHome(){var B=S.bud||{},ks=exCats().filter(function(c){return +B[c]>0});
+  if(!ks.length)return '<p class="empty">Dai un tetto mensile alle categorie (es. Spesa alimentare 400 €): vedrai qui quanto ti resta.</p>';
+  var dim=+monEnd(today).slice(8),day=+today.slice(8),tl=0,ts=0;
+  var rows=ks.map(function(c){var L=+B[c],s=budSpent(c),p=s/L;tl+=L;ts+=s;
+    return '<div class="chr"><div class="chh"><span class="ent">'+ci(c,"",1)+'<span><b class="nm">'+esc(c)+'</b><small class="sbt">'+eur.format(s)+' di '+eur.format(L)+'</small></span></span><b style="color:'+budCol(p)+';white-space:nowrap">'+(p>1?"+"+eur.format(s-L)+" oltre":"restano "+eur.format(L-s))+'</b></div><div class="chbar"><i style="width:'+Math.min(100,p*100).toFixed(1)+'%;background:'+budCol(p)+'"></i></div></div>'}).join("");
+  return rows+'<p class="hint">Totale: '+eur.format(ts)+' di '+eur.format(tl)+' · giorno '+day+' di '+dim+' del mese ('+Math.round(day/dim*100)+'%).</p>'}
+function budSheet(){var B=S.bud||{};return '<h2>Budget mensili</h2><p class="hint">Scrivi un limite per le categorie che vuoi tenere d\'occhio. Lascia vuoto per non avere limiti. Il conteggio riparte ogni mese.</p>'+
+  exCats().filter(function(c){return !isInv(c)&&c!=="Commissioni e costi"||+B[c]>0}).map(function(c){var a=budAvg(c);
+    return '<div class="row"><span class="ent">'+ci(c,"",1)+'<span>'+esc(c)+'<small>'+(a>0?"media ultimi 3 mesi "+eur.format(a):"nessuna spesa negli ultimi 3 mesi")+'</small></span></span><input type="number" min="0" step="1" inputmode="decimal" data-bud="'+esc(c)+'" value="'+(+B[c]>0?B[c]:"")+'" placeholder="'+(a>0?Math.ceil(a/10)*10:"—")+'" style="width:96px"></div>'}).join("")}
+var _osB=openSheet;openSheet=function(id){_osB(id);if(id==="c-bud")$("budBody").innerHTML=budSheet()};
+document.addEventListener("change",function(e){var t=e.target;if(!t.hasAttribute||!t.hasAttribute("data-bud"))return;S.bud=S.bud||{};var c=t.getAttribute("data-bud"),v=parseFloat(t.value);if(v>0)S.bud[c]=Math.round(v*100)/100;else delete S.bud[c];save();$("hBud").innerHTML=budHome()});
+/* avviso dopo una spesa che porta una categoria oltre l'80% o oltre il limite */
+var budPend=null;
+document.addEventListener("submit",function(e){if(e.target.id!=="fTx"||kind!=="out")return;var c=$("mCat").value,B=S.bud||{},t0=Date.now();if(!(+B[c]>0))return;var before=budSpent(c);budPend=c;
+  setTimeout(function(){var cc=budPend;budPend=null;if(!cc)return;var L=+B[cc],s=budSpent(cc);if(s<=before)return;var p=s/L,msg=p>1?"Budget «"+cc+"» superato di "+eur.format(s-L)+" ("+Math.round(p*100)+"%).":p>=.8?"Budget «"+cc+"»: usato l'"+Math.round(p*100)+"%, restano "+eur.format(L-s)+".":"";
+    if(!msg)return;var el=$("ptoast"),prev=el&&!el.hidden&&+el.getAttribute("data-at")>=t0?el.innerText.split("\n").filter(Boolean):[];perkToast(prev.concat([msg]))},10)},true);
+var _rB=render;render=function(a){_rB(a);$("hBud").innerHTML=budHome()};
 var _rG=render;render=function(a){_rG(a);$("lGrp").innerHTML=grpList();refreshGrp()};
 /* render: salva il punto di oggi nello storico (non prima della prima sincronizzazione) e aggiorna le challenge */
 var _rHs=render;render=function(a){if(histSnap()&&(!ref||!first))save();_rHs(a);$("hCh").innerHTML=chHtml()};
