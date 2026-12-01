@@ -1532,6 +1532,12 @@ document.addEventListener("change",function(e){var t=e.target;if(!t.hasAttribute
 document.addEventListener("click",function(e){if(e.target.closest&&e.target.closest("[data-pxopen]"))openSheet("c-px")});
 var _rP=render;render=function(a){_rP(a);var n=pxDue();if(!n)return;var h=$("hDue"),em=h.querySelector(".empty");if(em)em.remove();
   h.insertAdjacentHTML("afterbegin",'<div class="row tap" data-pxopen="1"><span class="ent">'+chip("trend","#0B9D4A")+'<span>Aggiorna i prezzi del portafoglio<small>'+n+(n===1?' posizione da aggiornare':' posizioni da aggiornare')+' · '+fmtD(today.slice(0,8)+"01")+'</small></span></span><b style="color:var(--warn)">›</b></div>')};
+/* ===== Scheda del titolo dall'ISIN (link verificati: justETF accetta l'ISIN per ETF e azioni) ===== */
+function isinUrl(i){if(!isinOk(i.isin))return null;if(i.type==="ETF e fondi")return "https://www.justetf.com/it/etf-profile.html?isin="+i.isin;
+  if(i.type==="Azioni"||i.type==="Immobiliare (REIT)")return "https://www.justetf.com/it/stock-profiles/"+i.isin;return null}
+var _csI=chartSet;chartSet=function(i){_csI(i);var c=$("posChart"),u=isinUrl(i);if(!c||c.querySelector("[data-isinlink]"))return;var box=c.querySelector(".ivs");if(!box)return;
+  if(u)box.insertAdjacentHTML("beforeend",'<a class="tvlink" data-isinlink="1" href="'+esc(u)+'" target="_blank" rel="noopener" style="margin-top:10px;background:var(--chip);color:var(--ink)">Apri la scheda del titolo da ISIN</a><p class="hint">Si apre su justETF con prezzo, grafico e dati del titolo '+esc(i.isin)+'.</p>');
+  else if(i.isin&&!isinOk(i.isin))box.insertAdjacentHTML("beforeend",'<p class="hint" data-isinlink="1" style="color:var(--out)">Il codice ISIN «'+esc(i.isin)+'» non sembra valido: sono 12 caratteri, 2 lettere iniziali e una cifra finale.</p>')};
 var _rG=render;render=function(a){_rG(a);$("lGrp").innerHTML=grpList();refreshGrp()};
 /* render: salva il punto di oggi nello storico (non prima della prima sincronizzazione) e aggiorna le challenge */
 var _rHs=render;render=function(a){if(histSnap()&&(!ref||!first))save();_rHs(a);$("hCh").innerHTML=chHtml()};
