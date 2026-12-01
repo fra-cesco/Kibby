@@ -349,7 +349,9 @@ var CATS=["Stipendio/Pensione","Interessi","Casa e utenze","Spesa alimentare","A
 var ITYPES={"ETF e fondi":26,"Azioni":26,"Obbligazioni":26,"Titoli di Stato":12.5,"Fondo pensione":20,"Criptovalute":33,"Forex":26,"Valute (FIAT)":26,"Peer to peer lending":26,"Crowdfunding":26,"Oro e materie prime":26,"Immobiliare (REIT)":26,"Private equity":26,"Polizze e gestioni":26,"Altro":26};
 var FREQ={m:"mensile",q:"trimestrale",a:"annuale",w:"settimanale"};
 var KIND={stipendio:["in","Stipendio/Pensione"],pensione:["in","Stipendio/Pensione"],interessi:["in","Interessi"],abbonamento:["out","Abbonamenti"],utenza:["out","Casa e utenze"],altro:["out","Casa e utenze"],gestione:["out","Commissioni e costi"]};
-var S={acc:[{id:"a1",name:"Conto corrente",bal:0,fee:{}}],tx:[],rec:[],inv:[]};
+/* conti predefiniti: "Banca" tra i conti correnti, "Portafoglio" tra i contanti */
+function defAcc(){return [{id:"a1",name:"Banca",type:"corrente",bal:0,fee:{}},{id:"a2",name:"Portafoglio",type:"contanti",bal:0,fee:{}}]}
+var S={acc:defAcc(),tx:[],rec:[],inv:[]};
 var $=function(i){return document.getElementById(i)};
 var eur=new Intl.NumberFormat("it-IT",{style:"currency",currency:"EUR"});
 var kind="out",tab="home",ref=null,first=true,editRec=null,openAcc={},shareSel=[],payer="me",shVals={},editTx=null,settleId=null,settleP=null;
@@ -404,7 +406,10 @@ function catList(){function blk(t,L){return '<div class="lbl" style="margin:10px
   return blk("Spese",exCats())+blk("Entrate",inCats())}
 function catListOld(){function blk(t,L,cu){return '<div class="lbl" style="margin:10px 0 2px">'+t+'</div>'+L.map(function(c){var sb=(S.sub||{})[c]||[];return '<div class="row"><span>'+esc(c)+(sb.length?'<small>'+sb.map(function(x){return esc(x)}).join(" · ")+'</small>':'')+'</span>'+(cu.indexOf(c)>=0?'<button class="x" data-c="'+esc(c)+'" aria-label="Elimina">✕</button>':'')+'</div>'}).join("")}
   return blk("Spese",exCats(),S.cats||[])+blk("Entrate",inCats(),S.icats||[])}
-function ensure(){S.cats=S.cats||[];S.icats=S.icats||[];S.sub=S.sub||{};S.members=(S.members&&S.members.length)?S.members:["Io"];S.acc=S.acc||[];S.tx=S.tx||[];S.rec=S.rec||[];S.inv=S.inv||[];S.inv.forEach(function(i){ops(i);if(i.dv===undefined)i.dv=!!(+i.dy>0||i.ops.some(function(o){return o.type==="div"}))});S.acc.forEach(dropFido);seedSub();applyRen()}
+function ensure(){S.cats=S.cats||[];S.icats=S.icats||[];S.sub=S.sub||{};S.members=(S.members&&S.members.length)?S.members:["Io"];S.acc=S.acc||[];S.tx=S.tx||[];S.rec=S.rec||[];S.inv=S.inv||[];
+  /* se c'è ancora solo il vecchio conto iniziale mai usato, lo sostituisce con i nuovi conti predefiniti */
+  var a0=S.acc[0];if(S.acc.length===1&&a0.id==="a1"&&a0.name==="Conto corrente"&&!(+a0.bal)&&!S.tx.length&&!S.rec.length&&!S.inv.length)S.acc=defAcc();
+  S.inv.forEach(function(i){ops(i);if(i.dv===undefined)i.dv=!!(+i.dy>0||i.ops.some(function(o){return o.type==="div"}))});S.acc.forEach(dropFido);seedSub();applyRen()}
 try{var raw=localStorage.getItem(KEY);if(raw){S=JSON.parse(raw);ensure()}}catch(e){}
 try{if(window.claude&&window.claude.use){window.claude.use("db").then(function(db){
   if(!db)return;ref=db.doc("family/state");
