@@ -1178,6 +1178,19 @@ document.addEventListener("click",function(e){var b=e.target.closest&&e.target.c
   newAccDone(box,id)});
 document.addEventListener("submit",function(e){if(e.target.id==="fInv"&&$("iAcc").value==="__new")$("iAcc").value=""},true);
 document.addEventListener("keydown",function(e){if(e.key==="Enter"&&e.target.closest&&e.target.closest(".newacc")){e.preventDefault();e.target.closest(".newacc").querySelector("[data-newacc]").click()}});
+/* rinomina del conto con la matita nella schermata del conto */
+var accRenOn=false;
+var _accDet=accDet;accDet=function(){_accDet();var h=$("accdBody").querySelector(".accd-h h2"),a=accById(accdI);if(!h||!a)return;
+  if(accRenOn){h.outerHTML='<span style="display:flex;gap:6px;align-items:center"><input id="accRenIn" maxlength="30" value="'+esc(a.name)+'" style="flex:1;min-width:0"><button type="button" data-accrenok="1">Salva</button><button type="button" class="x" data-accrenx="1" aria-label="Annulla">✕</button></span>';
+    setTimeout(function(){var i=$("accRenIn");if(i){i.focus();i.select()}},30)}
+  else h.insertAdjacentHTML("beforeend",' <button type="button" class="x" data-accren="1" aria-label="Rinomina il conto" style="vertical-align:middle">'+I("pencil",15)+'</button>')};
+var _showAcc=showAcc;showAcc=function(id){accRenOn=false;_showAcc(id)};
+document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("[data-accren],[data-accrenok],[data-accrenx]");if(!b)return;
+  if(b.hasAttribute("data-accren")){accRenOn=true;accDet();return}
+  if(b.hasAttribute("data-accrenx")){accRenOn=false;accDet();return}
+  var a=accById(accdI),inp=$("accRenIn"),n=inp?inp.value.trim():"";if(!a)return;if(!n){inp.focus();return}
+  accRenOn=false;if(n!==a.name){a.name=n;save();render()}accDet()});
+document.addEventListener("keydown",function(e){if(e.key==="Enter"&&e.target.id==="accRenIn"){e.preventDefault();var k=document.querySelector("[data-accrenok]");if(k)k.click()}if(e.key==="Escape"&&e.target.id==="accRenIn"){var x=document.querySelector("[data-accrenx]");if(x){e.stopPropagation();x.click()}}},true);
 /* render: salva il punto di oggi nello storico (non prima della prima sincronizzazione) e aggiorna le challenge */
 var _rHs=render;render=function(a){if(histSnap()&&(!ref||!first))save();_rHs(a);$("hCh").innerHTML=chHtml()};
 $("wTax").hidden=true;
