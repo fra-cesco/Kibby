@@ -829,7 +829,7 @@ function addPerson(){var n=$("shNew").value.trim();if(!n)return;var ex=people().
   if(ex)id=ex.id;else{id=uid();S.acc.push({id:id,name:n,type:"persona",bal:0,fee:{}});save()}
   if(shareSel.indexOf(id)<0)shareSel.push(id);render();buildShare()}
 function personRow(a){var b=bal(a),used=S.tx.some(function(t){return t.acc===a.id||t.to===a.id});return '<div class="row"><span class="ent">'+av(a.name)+'<span>'+esc(a.name)+'<small>'+accSub(a)+'</small></span></span><span style="display:flex;gap:8px;align-items:center"><b class="'+(b<0?"out":"inc")+'">'+eur.format(b)+'</b>'+(Math.abs(b)>=0.01?'<button class="x" data-sd="'+a.id+'">Salda</button>':'')+(!used?'<button class="x" data-pdel="'+a.id+'" aria-label="Elimina">✕</button>':'')+'</span></div>'}
-function invAccOpts(sel){return '<option value="">Nessun conto</option>'+S.acc.filter(function(a){return atype(a)==="investimento"}).map(function(a){return '<option value="'+a.id+'"'+(sel===a.id?" selected":"")+'>'+esc(a.name)+'</option>'}).join("")}
+function invAccOpts(sel){return '<option value="">Nessun conto</option>'+S.acc.filter(function(a){return atype(a)==="investimento"}).map(function(a){return '<option value="'+a.id+'"'+(sel===a.id?" selected":"")+'>'+esc(a.name)+'</option>'}).join("")+'<option value="__new">＋ Nuovo conto investimenti…</option>'}
 function invTax(i){var g=i.qty*(i.px-i.cost);return g>0?g*ITYPES[i.type]/100:0}
 function render(skipAcc){balC=null;today=iso(new Date());if(subFlag)closeSheet();
   fillSel();nav();$("lCat").innerHTML=catList();$("lFam").innerHTML=mem().map(function(m,i){return '<div class="row"><span>'+esc(m)+'</span>'+(mem().length>1?'<button class="x" data-fd="'+i+'" aria-label="Elimina">✕</button>':'')+'</div>'}).join("");var _x=(S.cats||[]).length?S.cats.map(function(c){return '<div class="row"><span class="ent">'+ci(c)+'<span>'+esc(c)+'</span></span><button class="x" data-c="'+esc(c)+'" aria-label="Elimina categoria">✕</button></div>'}).join(""):'<p class="empty">Le categorie standard sono sempre disponibili. Aggiungi le tue qui sopra.</p>';
@@ -1164,6 +1164,20 @@ function chHtml(){var L=S.ch||[];if(!L.length)return '<p class="empty">Mettiti a
       '<span style="display:flex;gap:6px;align-items:center"><span class="chbadge" style="background:color-mix(in srgb,'+st[1]+' 16%,transparent);color:'+st[1]+'">'+st[0]+'</span><button type="button" class="x" data-chd="'+c.id+'" aria-label="Elimina challenge">✕</button></span></div>'+
       '<div class="chbar"><i style="width:'+pct.toFixed(1)+'%;background:'+bar+'"></i></div></div>'}).join("")}
 document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("[data-chd]");if(!b)return;snap();S.ch=(S.ch||[]).filter(function(c){return c.id!==b.getAttribute("data-chd")});save();render()});
+/* nuovo conto investimenti direttamente dalla scelta del conto (nuovo investimento e schermata della posizione) */
+document.addEventListener("change",function(e){var s=e.target;if(s.tagName!=="SELECT"||s.value!=="__new"||!(s.id==="iAcc"||s.hasAttribute("data-ia")))return;e.stopPropagation();
+  var lb=s.closest("label"),box=lb.nextElementSibling;if(!box||!box.classList.contains("newacc")){lb.insertAdjacentHTML("afterend",'<div class="newacc full" style="display:flex;gap:6px;align-items:center"><input maxlength="30" placeholder="Nome del conto (es. Directa, Fineco)" style="flex:1"><button type="button" data-newacc="1">Crea</button><button type="button" class="x" data-newaccx="1" aria-label="Annulla">✕</button></div>');box=lb.nextElementSibling}
+  box._sel=s;setTimeout(function(){box.querySelector("input").focus()},30)},true);
+function newAccDone(box,id){var s=box._sel;box.remove();if(!s)return;var ia=s.getAttribute("data-ia");
+  if(ia===null){render();if(id)$("iAcc").value=id}else{var i=invById(ia);if(i&&id){i.acc=id;save()}render()}}
+document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("[data-newacc],[data-newaccx]");if(!b)return;var box=b.closest(".newacc");if(!box)return;
+  if(b.hasAttribute("data-newaccx")){newAccDone(box,"");return}
+  var inp=box.querySelector("input"),n=inp.value.trim();if(!n){inp.focus();return}
+  var ex=S.acc.filter(function(a){return atype(a)==="investimento"&&a.name.toLowerCase()===n.toLowerCase()})[0],id=ex?ex.id:uid();
+  if(!ex){var own=$("iOwn")&&box._sel&&box._sel.id==="iAcc"?$("iOwn").value:"";S.acc.push({id:id,name:n,type:"investimento",own:own,bal:0,fee:{}});save()}
+  newAccDone(box,id)});
+document.addEventListener("submit",function(e){if(e.target.id==="fInv"&&$("iAcc").value==="__new")$("iAcc").value=""},true);
+document.addEventListener("keydown",function(e){if(e.key==="Enter"&&e.target.closest&&e.target.closest(".newacc")){e.preventDefault();e.target.closest(".newacc").querySelector("[data-newacc]").click()}});
 /* render: salva il punto di oggi nello storico (non prima della prima sincronizzazione) e aggiorna le challenge */
 var _rHs=render;render=function(a){if(histSnap()&&(!ref||!first))save();_rHs(a);$("hCh").innerHTML=chHtml()};
 $("wTax").hidden=true;
