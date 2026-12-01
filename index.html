@@ -787,7 +787,7 @@ function perksUI(a,f){var t=atype(a);if(t==="contanti"||t==="risparmi"||t==="dep
 /* spiccioli (arrotondamento) e cashback hanno destinazioni separate: f.rdest e f.cbdest = "p:<posizione>" | "a:<conto>" | "" */
 function perks(t){if(t.type!=="out")return;var a=accById(t.acc);if(!a||!perkOk(a))return;var f=a.fee||{};
   if(["Spiccioli investiti","Cashback","Investimenti","Commissioni e costi"].indexOf(t.cat)>=0)return;
-  if(f.rup){var d1=pdest(a,"rdest");if(d1){var st=+f.rstep||1,r=Math.round((Math.ceil(t.amt/st-1e-9)*st-t.amt)*100)/100;if(r>=0.01)sendTo(d1,a,r,t.date,"sp")}}
+  if(f.rup){var d1=pdest(a,"rdest");if(d1){var st=+f.rstep||1,r=Math.round((Math.ceil(t.amt/st-1e-9)*st-t.amt)*(+f.rmul||1)*100)/100;if(r>=0.01)sendTo(d1,a,r,t.date,"sp")}}
 
   var cp=+f.cbp||0;if(cp>0){var got=S.tx.filter(function(x){return x.acc===a.id&&x.cat==="Cashback"&&inPer(x.date,t.date,f.cbper)}).reduce(function(s,x){return s+x.amt},0),rt=(+f.cbth>0&&got>=+f.cbth)?(+f.cbp2||0):cp;var c=Math.round(t.amt*rt)/100;if(+f.cblim>0)c=Math.min(c,Math.max(0,Math.round((+f.cblim-got)*100)/100));
     if(c>=0.01){S.tx.push({id:uid(),date:t.date,type:"in",amt:c,acc:a.id,cat:"Cashback",note:"Cashback "+cp+"%",auto:1});
@@ -918,7 +918,7 @@ document.addEventListener("click",function(e){var el=e.target.closest?(e.target.
   if(g("data-ri")){S.inv=S.inv.filter(function(i){return i.id!==g("data-ri")});save();render()}
 });
 document.addEventListener("change",function(e){var el=e.target,a=el.getAttribute("data-a"),f=el.getAttribute("data-f"),ii=el.getAttribute("data-i");
-  if(a){var ac=accById(a);if(f==="type"||f==="grp"||f==="name"||f==="own"){ac[f]=f==="type"?el.value:(el.value.trim()||(f==="name"?ac.name:""));dropFido(ac);save();render();return}ac.fee=ac.fee||{};run();var isel=f==="cfreq"||f==="ifreq"||f==="rstep"||f==="ipos"||f==="cbper"||f==="rdest"||f==="cbdest";ac.fee[f]=f==="rup"?(el.checked?1:0):isel?el.value:(f==="itax"&&el.value===""?26:parseFloat(el.value)||0);
+  if(a){var ac=accById(a);if(f==="type"||f==="grp"||f==="name"||f==="own"){ac[f]=f==="type"?el.value:(el.value.trim()||(f==="name"?ac.name:""));dropFido(ac);save();render();return}ac.fee=ac.fee||{};run();var isel=f==="cfreq"||f==="ifreq"||f==="rstep"||f==="ipos"||f==="cbper"||f==="rdest"||f==="cbdest"||f==="rmul";ac.fee[f]=f==="rup"?(el.checked?1:0):isel?el.value:(f==="itax"&&el.value===""?26:parseFloat(el.value)||0);
     if(f==="ifreq"||(f==="rate"&&!ac.istart)){ac.istart=today;ac.ni=0}
     syncFees(ac);save();render(true)}
   if(el.getAttribute("data-ia")!==null){var ida=el.getAttribute("data-ia");S.inv.forEach(function(i){if(i.id===ida)i.acc=el.value});save();render();return}
@@ -1205,8 +1205,9 @@ function destOpts(a,cur,none){var o=function(v,n){return '<option value="'+v+'"'
     (C.length?'<optgroup label="Accantona sul conto">'+C.map(function(x){return o("a:"+x.id,x.name)}).join("")+'</optgroup>':'')}
 function spicUI(a,f){if(!perkOk(a))return"";var st=[1,2,5,10].map(function(x){return '<option value="'+x+'"'+((+f.rstep||1)===x?" selected":"")+'>'+x+' €</option>'}).join("");
   return '<label class="full" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" data-a="'+a.id+'" data-f="rup"'+(f.rup?" checked":"")+'> Arrotonda le spese e metti da parte la differenza</label>'+
-    '<label>Arrotonda a<select data-a="'+a.id+'" data-f="rstep">'+st+'</select></label><label>Dove vanno gli spiccioli<select data-a="'+a.id+'" data-f="rdest">'+destOpts(a,curDest(f,"rdest"),"Scegli…")+'</select></label>'+
-    '<p class="hint full">Esempio: spesa di 3,40 € arrotondata a 1 € → 0,60 € vanno nella posizione o nel conto scelto. È denaro tuo che metti da parte, non un guadagno.</p>'}
+    '<label>Arrotonda a<select data-a="'+a.id+'" data-f="rstep">'+st+'</select></label><label>Moltiplicatore<select data-a="'+a.id+'" data-f="rmul">'+[1,2,3,5,10].map(function(x){return '<option value="'+x+'"'+((+f.rmul||1)===x?" selected":"")+'>×'+x+'</option>'}).join("")+'</select></label>'+
+    '<label class="full">Dove vanno gli spiccioli<select data-a="'+a.id+'" data-f="rdest">'+destOpts(a,curDest(f,"rdest"),"Scegli…")+'</select></label>'+
+    '<p class="hint full">Esempio: spesa di 3,40 € arrotondata a 1 € → 0,60 €; con moltiplicatore ×3 metti da parte 1,80 €. È denaro tuo che metti da parte, non un guadagno.</p>'}
 function cbUI(a,f){if(!perkOk(a))return"";function inp(k,l,mx){return '<label>'+l+'<input type="number" min="0"'+(mx?' max="100"':'')+' step="0.01" data-a="'+a.id+'" data-f="'+k+'" value="'+(f[k]||"")+'"></label>'}
   return inp("cbp","Cashback (%)",1)+inp("cblim","Limite cashback (€)")+'<label>Periodo del limite<select data-a="'+a.id+'" data-f="cbper">'+[["t","Totale"],["d","Giornaliero"],["w","Settimanale"],["m","Mensile"],["y","Annuale"]].map(function(o){return '<option value="'+o[0]+'"'+((f.cbper||"t")===o[0]?" selected":"")+'>'+o[1]+'</option>'}).join("")+'</select></label>'+
     inp("cbth","Soglia cashback (€)")+inp("cbp2","% dopo la soglia",1)+'<label class="full">Dove va il cashback<select data-a="'+a.id+'" data-f="cbdest">'+destOpts(a,curDest(f,"cbdest"),"Resta su questo conto")+'</select></label>'+
