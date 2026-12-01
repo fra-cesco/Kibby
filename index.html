@@ -1332,10 +1332,12 @@ function gxBuild(){var g=G(gCur);if(!g)return;var me=gMe(g);
   $("gxPay").innerHTML=g.mem.map(function(m){return '<button type="button" data-gpay="'+m.id+'" aria-pressed="'+(gxPays.indexOf(m.id)>=0)+'">'+esc(m.me?"Io":m.name)+'</button>'}).join("")+
     (gxPays.length>1?'<div style="flex-basis:100%;margin-top:6px">'+gxPays.map(function(k){return '<label style="flex-direction:row;align-items:center;gap:8px;margin-bottom:6px"><span style="flex:1;color:var(--ink)">Ha pagato '+esc(gName(g,k))+'</span><input type="number" min="0" step="0.01" inputmode="decimal" data-gpv="'+k+'" value="'+esc(gxPayVals[k]||"")+'" style="width:110px" placeholder="€"></label>'}).join("")+'</div>':'<small class="lbl" style="flex-basis:100%">Se il conto l’hanno pagato più persone, tocca più nomi.</small>');
   $("wGxAcc").hidden=!(g.link&&me&&gxPays.indexOf(me.id)>=0);
+  var multi=gxPays.length>1,am=$("gxAmt");am.readOnly=multi;am.style.opacity=multi?".75":"";am.parentNode.firstChild.textContent=multi?"Totale (€) · somma di quanto ha pagato ciascuno":"Importo (€)";if(multi)gxAmtSync();
   document.querySelectorAll("[data-gm]").forEach(function(b){b.setAttribute("aria-pressed",b.getAttribute("data-gm")===gxMode)});
   var h;if(gxMode==="eq")h='<div class="chips">'+g.mem.map(function(m){return '<button type="button" data-gwho="'+m.id+'" aria-pressed="'+(gxWho.indexOf(m.id)>=0)+'">'+esc(m.me?"Io":m.name)+'</button>'}).join("")+'</div>';
   else h=g.mem.map(function(m){var v=gxVals[m.id];if(v===undefined)v=gxMode==="sh"?"1":"";return '<label style="flex-direction:row;align-items:center;gap:8px;margin-bottom:6px"><span style="flex:1;color:var(--ink)">'+esc(m.me?"Io":m.name)+'</span><input type="number" min="0" step="'+(gxMode==="sh"?"1":"0.01")+'" inputmode="decimal" data-gv="'+m.id+'" value="'+esc(v)+'" style="width:110px" placeholder="'+(gxMode==="sh"?"quote":"€")+'"></label>'}).join("");
   $("gxSplit").innerHTML=h;gxRem()}
+function gxAmtSync(){if(gxPays.length<2)return;var s=gxPays.reduce(function(x,k){return x+c2(gxPayVals[k])},0);$("gxAmt").value=s?(s/100).toFixed(2):""}
 function gxCur(){var e={amt:parseFloat($("gxAmt").value)||0,mode:gxMode,who:gxWho.slice(),parts:{}},g=G(gCur);
   if(gxMode!=="eq")g.mem.forEach(function(m){var v=gxVals[m.id];if(v===undefined&&gxMode==="sh")v="1";v=parseFloat(v);if(v>0)e.parts[m.id]=v});return e}
 function gxRem(){var g=G(gCur),e,A,t="";if(!g)return;e=gxCur();A=e.amt;
@@ -1371,7 +1373,10 @@ document.addEventListener("click",function(e){var t=e.target,b=t.closest&&t.clos
   if(A("data-gopen")){openGrp(A("data-gopen"),"sp");return}
   if(b.id==="gnAddB"){gnAddName();return}
   if(A("data-gnx")!==null){gnMem.splice(+A("data-gnx"),1);gnRender();return}
-  if(A("data-gpay")){var pk=A("data-gpay"),pi=gxPays.indexOf(pk);if(pi>=0)gxPays.splice(pi,1);else gxPays.push(pk);gxBuild();return}
+  if(A("data-gpay")){var pk=A("data-gpay"),pi=gxPays.indexOf(pk);if(pi>=0)gxPays.splice(pi,1);else{
+      /* passando da uno a più pagatori, l'importo già scritto resta al primo */
+      if(gxPays.length===1&&!gxPayVals[gxPays[0]]&&parseFloat($("gxAmt").value)>0)gxPayVals[gxPays[0]]=$("gxAmt").value;gxPays.push(pk)}
+    if(gxPays.length===1&&parseFloat(gxPayVals[gxPays[0]])>0)$("gxAmt").value=gxPayVals[gxPays[0]];gxBuild();return}
   if(A("data-gwho")){var w=A("data-gwho"),i=gxWho.indexOf(w);if(i>=0)gxWho.splice(i,1);else gxWho.push(w);gxBuild();return}
   if(A("data-gm")){var nm=A("data-gm");if(nm!==gxMode){gxMode=nm;gxVals={}}gxBuild();return}
   if(!g)return;
@@ -1388,7 +1393,7 @@ document.addEventListener("click",function(e){var t=e.target,b=t.closest&&t.clos
   if(A("data-gdel")){snap();gUnlinkAll(g);var ga=gAccOf(g);if(ga){S.tx=S.tx.filter(function(x){return x.acc!==ga.id&&x.to!==ga.id});S.acc=S.acc.filter(function(x){return x!==ga})}S.grp=grps().filter(function(x){return x!==g});gCur=null;closeSheet();save();render();return}
   if(b.id==="gxDel"&&gxEdit){snap();var xid=gxEdit;g.exp=(g.exp||[]).filter(function(x){return x.id!==xid});gUnlinkTx(xid);gxEdit=null;save();render();openGrp(g.id,"sp");return}});
 document.addEventListener("keydown",function(e){if(e.key!=="Enter")return;if(e.target.id==="gnAdd"){e.preventDefault();gnAddName()}else if(e.target.id==="gmAdd"){e.preventDefault();var k=document.querySelector("[data-gmadd]");if(k)k.click()}});
-document.addEventListener("input",function(e){var t=e.target;if(t.hasAttribute&&t.hasAttribute("data-gv")){gxVals[t.getAttribute("data-gv")]=t.value;gxRem()}else if(t.hasAttribute&&t.hasAttribute("data-gpv")){gxPayVals[t.getAttribute("data-gpv")]=t.value;gxRem()}else if(t.id==="gxAmt")gxRem()});
+document.addEventListener("input",function(e){var t=e.target;if(t.hasAttribute&&t.hasAttribute("data-gv")){gxVals[t.getAttribute("data-gv")]=t.value;gxRem()}else if(t.hasAttribute&&t.hasAttribute("data-gpv")){gxPayVals[t.getAttribute("data-gpv")]=t.value;gxAmtSync();gxRem()}else if(t.id==="gxAmt")gxRem()});
 document.addEventListener("change",function(e){var t=e.target,g=G(gCur);if(t.id==="gnLink"){gnRender();return}if(t.id==="gsFrom"||t.id==="gsTo"){gsUpd();return}if(!g||!t.hasAttribute)return;
   if(t.hasAttribute("data-gren")){var v=t.value.trim();if(v){g.name=v;var a=gAccOf(g);if(a)a.name="👥 "+v;save();render();openGrp(g.id,"opt")}return}
   if(t.hasAttribute("data-gmr")){var m=g.mem.filter(function(x){return x.id===t.getAttribute("data-gmr")})[0],nv=t.value.trim();if(m&&nv){m.name=nv;gResync(g);save();render();openGrp(g.id,"opt")}return}
