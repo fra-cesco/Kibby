@@ -32,7 +32,7 @@ Su GitHub: **Actions → App per gli store → Run workflow**. Al termine:
 
 ## Da sistemare prima della pubblicazione
 
-- **Font dentro l'app**: oggi Nunito e Open Sans arrivano da Google Fonts. Nell'app degli store vanno inclusi nel pacchetto, così funzionano offline e nessuna richiesta parte verso Google.
+- **Font**: l'app usa i font di sistema (nessuna richiesta a Google). Se si vorranno di nuovo Nunito e Open Sans, vanno inclusi nel pacchetto (licenza libera), mai caricati da Google Fonts.
 - **Memoria nativa**: i dati oggi sono nel `localStorage` della WebView. Per la massima sicurezza contro la pulizia della memoria da parte del sistema, passare a `@capacitor/preferences` o a SQLite, con migrazione automatica.
 - **Backup su file**: verificare nella WebView il menu di condivisione; se serve, usare i plugin `@capacitor/share` e `@capacitor/filesystem`.
 - **Premium**: negli store gli abbonamenti digitali devono passare dagli acquisti in-app (StoreKit e Google Play Billing).

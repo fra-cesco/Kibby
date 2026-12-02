@@ -276,6 +276,7 @@ details.mo>div{padding:12px 2px 0}
 <div class="card fc" id="c-stat"><div id="statBody"></div></div>
 <div class="card fc" id="c-bud"><div id="budBody"></div></div>
 <div class="card fc" id="c-px"><div id="pxBody"></div></div>
+<div class="card fc" id="c-list"><div id="lsBody"></div></div><div class="card fc" id="c-litem"><div id="ltBody"></div></div><div class="card fc" id="c-lpay"><div id="lpBody"></div></div>
 <div class="card fc" id="c-subs"><div id="subsBody"></div></div>
 <div class="card fc" id="c-tags"><div id="tagsBody"></div></div><datalist id="tagList"></datalist>
 <div class="card fc" id="c-plan"><h2 id="plT">Nuova spesa prevista</h2><form id="fPlan" class="g2">
@@ -316,6 +317,7 @@ details.mo>div{padding:12px 2px 0}
   <div class="card hero"><div class="lbl">Patrimonio netto</div><p class="big" id="nw"></p>
     <div id="nwBar" class="nwbar"></div><div class="g2" style="margin-top:12px"><div class="tapb" data-go="acc"><div class="lbl">Liquidità ›</div><b id="liq"></b></div><div class="tapb" data-go="inv"><div class="lbl">Investito ›</div><b id="invt"></b></div></div></div>
   <div class="card"><h2 class="hgo" data-go="tx">Questo mese</h2><div class="g2 tapb" data-go="tx"><div><div class="lbl">Entrate</div><b class="inc" id="min"></b></div><div><div class="lbl">Uscite</div><b class="out" id="mout"></b></div></div><button type="button" data-open="c-stat" style="margin-top:12px;width:100%">📊 Statistiche e report</button></div>
+  <div class="card" id="cLists"><h2>Liste</h2><div id="hLists"></div><div class="chips" style="margin-top:10px"><button type="button" data-lsnew="spesa">+ Spesa</button><button type="button" data-lsnew="desideri">+ Desideri</button><button type="button" data-lsnew="futuri">+ Acquisti futuri</button></div></div>
   <div class="card" id="cFc"><h2>Saldo previsto</h2><div id="hFc"></div></div>
   <div class="card" id="cBud"><h2 style="display:flex;justify-content:space-between;align-items:center">Budget del mese <button type="button" data-open="c-bud">Imposta</button></h2><div id="hBud"></div></div>
   <div class="card" id="cPlan"><h2 style="display:flex;justify-content:space-between;align-items:center">Spese previste <button type="button" data-plopen="">+ Nuova</button></h2><div id="hPlan"></div></div>
@@ -1834,6 +1836,119 @@ document.addEventListener("click",function(e){var id=e.target.id;if(id!=="bExp"&
 function pwScore(p){var s=0;if(p.length>=12)s++;if(p.length>=16)s++;if(p.length>=20)s++;var k=[/[a-z]/,/[A-Z]/,/[0-9]/,/[^A-Za-z0-9]/].filter(function(r){return r.test(p)}).length;if(k>=3)s++;if(/^(.)\1+$/.test(p)||/^(1234|password|qwerty|kibby)/i.test(p))s=0;return p.length<12?0:Math.min(4,s)}
 document.addEventListener("input",function(e){if(e.target.id!=="ebPw")return;var p=e.target.value;if(!p){ebMsg("");return}var sc=pwScore(p),L=["troppo corta (almeno 12 caratteri)","discreta","buona","ottima","ottima"];
   ebMsg("Robustezza: "+L[sc]+(sc<2&&p.length>=12?". Allunga la password o usa una frase di più parole.":""),sc===0)});
+/* ===== Liste: spesa, desideri, acquisti futuri =====
+   S.lists[] = {id,name,k:"spesa"|"desideri"|"futuri",cat,items:[{id,n,q,p,st,done,tg,url,pr,add,w30,w30ok,due,seen:[{d,p,st}]}]}
+   S.pmem[nome] = [{d,p,st}] prezzi pagati; S.lhist[nome] = quante volte comprato. Avvisi di prezzo solo manuali: nessun dato esce dal telefono. */
+var lsCur=null,ltCur=null,ltBuy=null;
+var LK={spesa:["Spesa","cart","#2F9E44"],desideri:["Desideri","gift","#D6409F"],futuri:["Acquisti futuri","bag","#4263EB"]};
+function lists(){if(!S.lists){var sc=exCats().indexOf("Spesa alimentare")>=0?"Spesa alimentare":(exCats()[0]||"");S.lists=[{id:uid(),name:"Spesa",k:"spesa",cat:sc,items:[]},{id:uid(),name:"Desideri",k:"desideri",items:[]}]}return S.lists}
+function LS(id){return lists().filter(function(l){return l.id===id})[0]}
+function LT(l,id){return l?l.items.filter(function(i){return i.id===id})[0]:null}
+function lkey(n){return nz(n).replace(/\s+/g," ").trim()}
+function pmemAll(n){return(S.pmem||{})[lkey(n)]||[]}
+function pmemAdd(n,p,st,d){if(!(p>0))return;S.pmem=S.pmem||{};var k=lkey(n),L=S.pmem[k]=S.pmem[k]||[];L.push({d:d||today,p:r2(p),st:st||""});if(L.length>20)L.shift()}
+function pmemTxt(n){var L=pmemAll(n);if(!L.length)return"";var last=L[L.length-1],best=L.slice().sort(function(a,b){return a.p-b.p})[0];
+  return "ultimo "+eur.format(last.p)+(last.st?" da "+last.st:"")+(best!==last&&best.p<last.p?" · più conveniente "+eur.format(best.p)+(best.st?" da "+best.st:""):"")}
+function lIcon(l){var k=LK[l.k]||LK.spesa;return chip(k[1],k[2])}
+function lTot(l,f){return r2(l.items.filter(f||function(){return true}).reduce(function(s,i){return s+(+i.q||1)*(+i.p||0)},0))}
+function seenMin(i){var L=i.seen||[];return L.length?L.reduce(function(m,x){return x.p<m.p?x:m},L[0]):null}
+function lBadge(i){var s=seenMin(i);if(i.tg&&s&&s.p<=i.tg)return '<span class="chbadge" style="background:color-mix(in srgb,var(--pos) 16%,transparent);color:var(--pos)">sotto l\'obiettivo</span>';
+  if(i.w30&&!i.w30ok){var left=30-Math.round((new Date(today+"T00:00")-new Date(i.add+"T00:00"))/864e5);if(left>0)return '<span class="chbadge" style="background:var(--chip);color:var(--mute)">attesa: '+left+' gg</span>'}return ""}
+/* Home */
+function lHome(){return lists().map(function(l){var todo=l.items.filter(function(i){return !i.done}),k=LK[l.k]||LK.spesa,tot=lTot(l,function(i){return !i.done}),ok=l.k!=="spesa"?l.items.filter(function(i){var s=seenMin(i);return i.tg&&s&&s.p<=i.tg}).length:0;
+  return '<div class="row tap" data-lsopen="'+l.id+'"><span class="ent">'+lIcon(l)+'<span><b class="nm">'+esc(l.name)+'</b><small class="sbt">'+(todo.length?todo.length+(l.k==="spesa"?(todo.length===1?" articolo da comprare":" articoli da comprare"):(todo.length===1?" voce":" voci")):"lista vuota")+(ok?' · '+ok+' sotto l\'obiettivo':'')+'</small></span></span><b>'+(tot?eur.format(tot):'')+'</b></div>'}).join("")}
+/* Lista */
+function lsHtml(){var l=LS(lsCur);if(!l)return"";var sp=l.k==="spesa",todo=l.items.filter(function(i){return !i.done}),done=l.items.filter(function(i){return i.done});
+  var h='<div class="accd-h">'+lIcon(l)+'<span><h2 style="margin:0">'+esc(l.name)+'</h2><small class="sbt">'+(LK[l.k]||LK.spesa)[0]+'</small></span></div>';
+  h+='<div class="g2" style="margin:8px 0"><label class="full">'+(sp?"Aggiungi un articolo":l.k==="futuri"?"Aggiungi un acquisto futuro":"Aggiungi un desiderio")+'<input id="lsN" maxlength="50" autocomplete="off" list="lsSug" placeholder="'+(sp?"Latte, pane, detersivo…":"Bici elettrica, cuffie, divano…")+'"></label>'+
+    (sp?'<label>Quantità<input id="lsQ" type="number" min="1" step="1" value="1" inputmode="numeric"></label>':'')+'<label'+(sp?'':' class="full"')+'>'+(sp?"Prezzo stimato (€)":"Prezzo (€)")+'<input id="lsP" type="number" min="0" step="0.01" inputmode="decimal" placeholder="facoltativo"></label>'+
+    '<button type="button" id="lsAdd" class="primary full" style="padding:12px">Aggiungi</button></div><datalist id="lsSug">'+Object.keys(S.lhist||{}).map(function(k){return '<option value="'+esc(S.lhist[k].n||k)+'">'}).join("")+'</datalist>';
+  if(sp){var Q=Object.keys(S.lhist||{}).filter(function(k){return !l.items.some(function(i){return lkey(i.n)===k})}).sort(function(a,b){return S.lhist[b].c-S.lhist[a].c}).slice(0,10);
+    if(Q.length)h+='<div class="lbl" style="margin:6px 0">Compri spesso</div><div class="chips">'+Q.map(function(k){return '<button type="button" data-lsquick="'+esc(k)+'">+ '+esc(S.lhist[k].n||k)+'</button>'}).join("")+'</div>'}
+  function row(i){var mem=pmemTxt(i.n),q=+i.q||1,sub=sp?(q>1?q+" × ":"")+(i.p?eur.format(i.p):"prezzo non indicato")+(mem?" · "+mem:""):(i.p?"prezzo "+eur.format(i.p):"")+(i.tg?" · obiettivo "+eur.format(i.tg):"")+(i.due?" · entro il "+fmtD(i.due):"")+(i.st?" · "+i.st:"");
+    return '<div class="row"'+(i.done?' style="opacity:.55"':'')+'>'+(sp?'<input type="checkbox" data-lschk="'+i.id+'"'+(i.done?" checked":"")+' aria-label="Preso" style="margin-right:10px">':'')+'<span class="tap" data-ltopen="'+i.id+'" style="flex:1;min-width:0">'+(i.done?'<s>'+esc(i.n)+'</s>':esc(i.n))+' '+(sp?'':lBadge(i))+'<small>'+esc(sub)+'</small></span><b class="amt">'+(i.p?eur.format(q*i.p):'')+'</b></div>'}
+  if(!l.items.length)h+='<p class="empty">'+(sp?"La lista è vuota: aggiungi quello che serve comprare.":"Nessuna voce: aggiungi qualcosa che vorresti comprare.")+'</p>';
+  h+=todo.sort(function(a,b){return(+b.pr||0)-(+a.pr||0)}).map(row).join("");
+  if(sp&&done.length)h+='<div class="mh"><span>Nel carrello</span><span>'+eur.format(lTot(l,function(i){return i.done}))+'</span></div>'+done.map(row).join("");
+  if(sp)h+='<div class="g2 ivt" style="margin-top:12px">'+cell("Da comprare",eur.format(lTot(l,function(i){return !i.done})))+cell("Nel carrello",eur.format(lTot(l,function(i){return i.done})))+'</div>'+(done.length?'<button type="button" class="primary" data-lspay="1">Spesa fatta: registra '+done.length+(done.length===1?' articolo':' articoli')+'</button>':'<p class="hint">Spunta gli articoli mentre li metti nel carrello, poi tocca «Spesa fatta».</p>');
+  h+='<div class="acts" style="margin-top:14px"><button type="button" data-lsshare="1">Condividi la lista</button></div>'+
+    '<details class="sec" style="margin-top:10px"><summary>Impostazioni della lista</summary><div class="g2"><label class="full">Nome<input data-lsren="1" maxlength="30" value="'+esc(l.name)+'"></label>'+(sp?'<label class="full">Categoria della spesa<select data-lscat="1">'+exCats().map(function(c){return '<option'+(c===l.cat?" selected":"")+'>'+esc(c)+'</option>'}).join("")+'</select></label>':'')+
+    '<button type="button" class="full" data-lsdel="1" style="color:var(--out)">Elimina la lista</button></div></details>';
+  return h}
+function lsOpen(id){if(id)lsCur=id;if(!LS(lsCur))return;$("lsBody").innerHTML=lsHtml();openSheet("c-list")}
+function lsRefresh(){if($("c-list").classList.contains("open"))$("lsBody").innerHTML=lsHtml()}
+function lsAddItem(n,q,p){var l=LS(lsCur);if(!l||!n)return;var ex=l.items.filter(function(i){return lkey(i.n)===lkey(n)&&!i.done})[0];
+  if(ex&&l.k==="spesa"){ex.q=(+ex.q||1)+(q||1);if(p>0)ex.p=p}else{var mem=pmemAll(n),last=mem[mem.length-1];l.items.push({id:uid(),n:n,q:q||1,p:p>0?p:(last?last.p:0),add:today,pr:0,w30:l.k!=="spesa"&&false})}save();lsRefresh()}
+/* Voce */
+function affordTxt(price){if(!(price>0))return"";var liq=S.acc.filter(function(a){return own(a.id)}).reduce(function(s,a){return s+bal(a)},0),sv=0;for(var k=1;k<=3;k++){var f=mflow(addM(today.slice(0,7)+"-01",-k).slice(0,7));sv+=f.i-f.o}sv/=3;
+  var fc=fcEvents(30).reduce(function(s,e){return s+e.v},liq);
+  if(fc-price>=0)return "Puoi già permettertelo: tra 30 giorni, dopo l'acquisto, ti resterebbero circa "+eur.format(fc-price)+" di liquidità.";
+  if(sv<=0)return "Negli ultimi 3 mesi le uscite hanno superato le entrate: per arrivarci serve prima un margine di risparmio. Puoi trasformarlo in spesa prevista e accantonare un po' ogni mese.";
+  var m=Math.ceil((price-Math.max(0,fc))/sv);return "Con il tuo risparmio medio ("+eur.format(sv)+" al mese negli ultimi 3 mesi) ci arrivi in circa "+m+(m===1?" mese.":" mesi.")}
+function ltHtml(){var l=LS(lsCur),i=LT(l,ltCur);if(!i)return"";var sp=l.k==="spesa",mem=pmemAll(i.n),s=seenMin(i),h='<h2>'+esc(i.n)+'</h2>';
+  if(!sp&&i.w30&&!i.w30ok&&Math.round((new Date(today+"T00:00")-new Date(i.add+"T00:00"))/864e5)>=30)h+='<div class="ivs" style="margin:8px 0"><b class="nm">Sono passati 30 giorni: lo vuoi ancora?</b><div class="acts"><button type="button" id="ltKeep">Sì, lo voglio ancora</button><button type="button" id="ltDel2" style="color:var(--out)">No, toglilo</button></div></div>';
+  h+='<div class="g2"><label class="full">Nome<input id="ltN" maxlength="50" value="'+esc(i.n)+'"></label>'+(sp?'<label>Quantità<input id="ltQ" type="number" min="1" step="1" value="'+(+i.q||1)+'"></label>':'')+
+    '<label>'+(sp?"Prezzo stimato (€)":"Prezzo attuale (€)")+'<input id="ltP" type="number" min="0" step="0.01" inputmode="decimal" value="'+(i.p||"")+'"></label><label'+(sp?'':'')+'>Negozio<input id="ltS" maxlength="30" value="'+esc(i.st||"")+'" placeholder="Es. Conad, Amazon"></label>'+
+    (sp?'':'<label>Prezzo obiettivo (€)<input id="ltT" type="number" min="0" step="0.01" inputmode="decimal" value="'+(i.tg||"")+'"></label><label>Priorità<select id="ltPr"><option value="0"'+(!i.pr?" selected":"")+'>Normale</option><option value="1"'+(i.pr==1?" selected":"")+'>Alta</option><option value="2"'+(i.pr==2?" selected":"")+'>Altissima</option></select></label>'+
+      (l.k==="futuri"?'<label>Entro il<input id="ltD" type="date" value="'+(i.due||"")+'"></label>':'')+'<label class="full">Link al prodotto<input id="ltU" type="url" maxlength="300" value="'+esc(i.url||"")+'" placeholder="https://…"></label>'+
+      '<label class="full" style="flex-direction:row;align-items:center;gap:10px"><input type="checkbox" id="ltW"'+(i.w30?" checked":"")+'> <span style="color:var(--ink);font-size:15px">Regola dei 30 giorni<small class="sbt">Prima di comprare aspetta 30 giorni: KIBBY ti chiederà se lo vuoi ancora</small></span></label>')+
+    '<button type="button" id="ltSave" class="primary full" style="padding:12px">Salva</button></div>';
+  if(mem.length)h+='<div class="lbl" style="margin:14px 0 4px">Prezzi che hai pagato</div>'+mem.slice().reverse().slice(0,6).map(function(x){return '<div class="row" style="padding:6px 0"><span>'+fmtD(x.d)+'<small>'+esc(x.st||"negozio non indicato")+'</small></span><b>'+eur.format(x.p)+'</b></div>'}).join("");
+  if(!sp){h+='<h2 style="margin-top:18px">Ho visto il prezzo</h2><p class="hint" style="margin-top:0">Annota il prezzo quando lo vedi in un negozio o online: KIBBY tiene lo storico e ti avvisa se scende sotto l\'obiettivo. Nessun dato esce dal telefono.</p><div class="g2"><label>Prezzo (€)<input id="ltSP" type="number" min="0" step="0.01" inputmode="decimal"></label><label>Dove<input id="ltSS" maxlength="30" placeholder="Es. MediaWorld"></label><button type="button" id="ltSeen" class="full">Annota il prezzo</button></div>'+
+      ((i.seen||[]).length?(i.seen||[]).slice().reverse().slice(0,8).map(function(x){return '<div class="row" style="padding:6px 0"><span>'+fmtD(x.d)+'<small>'+esc(x.st||"")+'</small></span><b class="'+(i.tg&&x.p<=i.tg?"inc":"")+'">'+eur.format(x.p)+'</b></div>'}).join(""):'')+
+      (i.url?'<a class="tvlink" href="'+esc(i.url)+'" target="_blank" rel="noopener" style="margin-top:10px">Apri la pagina del prodotto</a>':'');
+    var pr=s&&s.p<(i.p||Infinity)?s.p:i.p;h+='<h2 style="margin-top:18px">Quando posso permettermelo?</h2><p class="hint" style="margin-top:0">'+(pr?esc(affordTxt(pr)):"Indica un prezzo per saperlo.")+'</p>'+
+      '<div class="acts"><button type="button" id="ltPlan">Trasforma in spesa prevista</button><button type="button" id="ltBuy">L\'ho comprato</button></div>'}
+  h+='<button type="button" id="ltDel" style="width:100%;margin-top:14px;color:var(--out)">Elimina</button>';return h}
+function ltOpen(id){ltCur=id;$("ltBody").innerHTML=ltHtml();openSheet("c-litem")}
+/* Spesa fatta */
+function lpHtml(){var l=LS(lsCur),done=l.items.filter(function(i){return i.done}),est=lTot(l,function(i){return i.done}),st=done.map(function(i){return i.st}).filter(Boolean)[0]||"";
+  return '<h2>Spesa fatta</h2><p class="hint">'+done.length+(done.length===1?" articolo":" articoli")+' nel carrello · stimato '+eur.format(est)+'. Scrivi quanto hai pagato davvero: KIBBY registra il movimento e ricorda i prezzi.</p><div class="g2" style="margin-top:8px">'+
+    '<label class="full">Totale pagato (€)<input id="lpA" class="amtin" type="number" min="0" step="0.01" inputmode="decimal" value="'+(est||"")+'"></label><label>Conto<select id="lpAcc">'+accOptsG(S.lastAcc)+'</select></label><label>Data<input id="lpD" type="date" value="'+today+'"></label>'+
+    '<label>Negozio<input id="lpS" maxlength="30" value="'+esc(st)+'" placeholder="Es. Esselunga"></label><label>Categoria<select id="lpC">'+exCats().map(function(c){return '<option'+(c===l.cat?" selected":"")+'>'+esc(c)+'</option>'}).join("")+'</select></label>'+
+    '<button type="button" id="lpGo" class="primary full">Registra la spesa</button></div>'}
+/* eventi */
+document.addEventListener("click",function(e){var t=e.target,b=t.closest&&t.closest("[data-lsopen],[data-ltopen],[data-lsquick],[data-lspay],[data-lsshare],[data-lsdel],[data-lsnew],[data-lremind]"),id=t.id;
+  if(b){if(b.hasAttribute("data-lsopen")){lsOpen(b.getAttribute("data-lsopen"));return}
+    if(b.hasAttribute("data-lremind")){var p=b.getAttribute("data-lremind").split("|");lsCur=p[0];ltOpen(p[1]);return}
+    if(b.hasAttribute("data-lsnew")){var k=b.getAttribute("data-lsnew"),nl={id:uid(),name:k==="spesa"?"Spesa":k==="futuri"?"Acquisti futuri":"Desideri",k:k,items:[]};if(k==="spesa")nl.cat=(LS(lsCur)||{}).cat||"Spesa alimentare";lists().push(nl);save();render();lsOpen(nl.id);return}
+    var l=LS(lsCur);if(!l)return;
+    if(b.hasAttribute("data-ltopen")){ltOpen(b.getAttribute("data-ltopen"));return}
+    if(b.hasAttribute("data-lsquick")){var hk=(S.lhist||{})[b.getAttribute("data-lsquick")];lsAddItem(hk?hk.n:b.getAttribute("data-lsquick"),1,0);return}
+    if(b.hasAttribute("data-lspay")){$("lpBody").innerHTML=lpHtml();openSheet("c-lpay");return}
+    if(b.hasAttribute("data-lsshare")){var tx=l.name+"\n"+l.items.filter(function(i){return !i.done}).map(function(i){return "• "+((+i.q||1)>1?i.q+" × ":"")+i.n+(i.p&&l.k!=="spesa"?" ("+_eurF(i.p)+")":"")}).join("\n");
+      if(navigator.share){navigator.share({title:l.name,text:tx}).catch(function(){})}else{try{navigator.clipboard.writeText(tx).then(function(){perkToast(["Lista copiata: incollala dove vuoi."])})}catch(x){}}return}
+    if(b.hasAttribute("data-lsdel")){snap();S.lists=lists().filter(function(x){return x!==l});lsCur=null;closeSheet();save();render();return}}
+  var L=LS(lsCur),I=LT(L,ltCur);
+  if(id==="lsAdd"){var n=$("lsN").value.trim();if(!n){$("lsN").focus();return}lsAddItem(n,parseInt(($("lsQ")||{}).value)||1,parseFloat($("lsP").value)||0);setTimeout(function(){var x=$("lsN");if(x)x.focus()},30);return}
+  if(id==="lpGo"&&L){var A=Math.round((parseFloat($("lpA").value)||0)*100)/100,acc=$("lpAcc").value,st=$("lpS").value.trim(),d=$("lpD").value||today,done=L.items.filter(function(i){return i.done}),est=lTot(L,function(i){return i.done});if(!(A>0)||!accById(acc)){$("lpA").focus();return}
+    var nt={id:uid(),date:d,type:"out",amt:A,acc:acc,cat:$("lpC").value,who:mem()[0],note:"Spesa"+(st?" "+st:"")+" · "+done.length+(done.length===1?" articolo":" articoli"),lst:L.id};S.tx.push(nt);perkMsg=[];perks(nt);var PM=perkMsg;perkMsg=null;
+    var k=est>0?A/est:1;done.forEach(function(i){if(i.p>0)pmemAdd(i.n,i.p*k,st||i.st,d);S.lhist=S.lhist||{};var hk=lkey(i.n);S.lhist[hk]={n:i.n,c:((S.lhist[hk]||{}).c||0)+1}});
+    L.items=L.items.filter(function(i){return !i.done});S.lastAcc=acc;save();closeSheet();render();lsOpen(L.id);var df=r2(A-est);perkToast(["Spesa registrata: "+_eurF(A)+(est?" (stimata "+_eurF(est)+(Math.abs(df)>=0.01?", "+(df>0?"+":"−")+_eurF(Math.abs(df)):"")+")":"")].concat(PM||[]));return}
+  if(!I)return;
+  if(id==="ltSave"){var nn=$("ltN").value.trim();if(nn)I.n=nn;if($("ltQ"))I.q=Math.max(1,parseInt($("ltQ").value)||1);I.p=parseFloat($("ltP").value)||0;I.st=$("ltS").value.trim();
+    if($("ltT")){I.tg=parseFloat($("ltT").value)||0;I.pr=+$("ltPr").value||0;I.url=/^https?:\/\//i.test($("ltU").value.trim())?$("ltU").value.trim():"";var w=$("ltW").checked;if(w&&!I.w30){I.add=today;I.w30ok=false}I.w30=w;if($("ltD"))I.due=$("ltD").value||""}
+    save();render();closeSheet();lsOpen(L.id);return}
+  if(id==="ltSeen"){var sp=parseFloat($("ltSP").value)||0;if(!(sp>0)){$("ltSP").focus();return}I.seen=(I.seen||[]).concat([{d:today,p:r2(sp),st:$("ltSS").value.trim()}]);if(!I.p||sp<I.p)I.p=r2(sp);save();render();ltOpen(I.id);
+    if(I.tg&&sp<=I.tg){confetti();perkToast(["🎯 «"+I.n+"» a "+_eurF(sp)+": è sotto il tuo obiettivo di "+_eurF(I.tg)+"!"])}else if(I.tg)perkToast(["Annotato: mancano "+_eurF(sp-I.tg)+" all'obiettivo."]);return}
+  if(id==="ltKeep"){I.w30ok=true;save();render();ltOpen(I.id);return}
+  if(id==="ltPlan"){var amt=I.tg&&seenMin(I)&&seenMin(I).p<=I.tg?seenMin(I).p:(I.p||I.tg||0);if(!(amt>0)){perkToast(["Indica prima un prezzo."]);return}var pl={id:uid(),from:today,vs:0,name:I.n,amt:r2(amt),due:I.due||addM(today,3),cat:exCats()[0],rep:false,to:(S.acc.filter(function(a){return atype(a)==="risparmi"&&!a.closed})[0]||{}).id||""};
+    plans().push(pl);L.items=L.items.filter(function(x){return x!==I});save();closeSheet();render();openPlan(pl.id);return}
+  if(id==="ltBuy"){ltBuy={l:L.id,i:I.id};closeSheet();if(kind!=="out")document.querySelector('#c-tx .seg [data-k="out"]').click();openSheet("c-tx");var bp=seenMin(I);$("mAmt").value=(bp&&bp.p<(I.p||Infinity)?bp.p:I.p)||"";$("mNote").value=I.n;calcRender();sumUpd();$("mFee").textContent="Dopo il salvataggio «"+I.n+"» esce dalla lista.";return}
+  if(id==="ltDel"||id==="ltDel2"){snap();L.items=L.items.filter(function(x){return x!==I});ltCur=null;closeSheet();save();render();lsOpen(L.id);return}});
+document.addEventListener("submit",function(e){if(e.target.id!=="fTx"||!ltBuy)return;var b=ltBuy;ltBuy=null;var n0=S.tx.length;setTimeout(function(){if(S.tx.length===n0)return;var l=LS(b.l),i=LT(l,b.i);if(i){var t=S.tx[n0];if(t&&t.amt)pmemAdd(i.n,t.amt,i.st||"",t.date);l.items=l.items.filter(function(x){return x!==i});save();render();perkToast(["«"+i.n+"» comprato e tolto dalla lista."])}},20)},true);
+document.addEventListener("click",function(e){if(e.target.id==="shClose"){ltBuy=null;if(lsCur&&($("c-litem").classList.contains("open")||$("c-lpay").classList.contains("open")))setTimeout(function(){lsOpen(lsCur)},0)}},true);
+document.addEventListener("change",function(e){var t=e.target,l=LS(lsCur);if(!l||!t.hasAttribute)return;
+  if(t.hasAttribute("data-lschk")){var i=LT(l,t.getAttribute("data-lschk"));if(i){i.done=t.checked;save();lsRefresh();$("hLists").innerHTML=lHome()}return}
+  if(t.hasAttribute("data-lsren")){var v=t.value.trim();if(v){l.name=v;save();render()}return}
+  if(t.hasAttribute("data-lscat")){l.cat=t.value;save();return}});
+document.addEventListener("keydown",function(e){if(e.key==="Enter"&&(e.target.id==="lsN"||e.target.id==="lsP"||e.target.id==="lsQ")){e.preventDefault();$("lsAdd").click()}});
+/* promemoria: regola dei 30 giorni e acquisti futuri vicini, nelle Prossime scadenze */
+var _rLs=render;render=function(a){_rLs(a);$("hLists").innerHTML=lHome();lsRefresh();var R=[],lim=addM(today,1);
+  lists().forEach(function(l){if(l.k==="spesa")return;l.items.forEach(function(i){var age=Math.round((new Date(today+"T00:00")-new Date((i.add||today)+"T00:00"))/864e5);
+    if(i.w30&&!i.w30ok&&age>=30)R.push('<div class="row tap" data-lremind="'+l.id+'|'+i.id+'"><span class="ent">'+chip("gift","#D6409F")+'<span>«'+esc(i.n)+'»: lo vuoi ancora?<small>Sono passati 30 giorni dalla regola dei 30 giorni</small></span></span><b style="color:var(--warn)">›</b></div>');
+    else if(i.due&&i.due<=lim)R.push('<div class="row tap" data-lremind="'+l.id+'|'+i.id+'"><span class="ent">'+chip("bag","#4263EB")+'<span>Acquisto futuro: '+esc(i.n)+'<small>'+fmtD(i.due)+'</small></span></span><b class="out">'+(i.p?"−"+eur.format(i.p):"")+'</b></div>')})});
+  if(R.length){var h=$("hDue"),em=h.querySelector(".empty");if(em)em.remove();h.insertAdjacentHTML("beforeend",R.join(""))}};
 var _rHs=render;render=function(a){if(histSnap()&&(!ref||!first))save();_rHs(a);$("hCh").innerHTML=chHtml()};
 $("wTax").hidden=true;
 if(run())save();
