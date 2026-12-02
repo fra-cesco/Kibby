@@ -1765,6 +1765,70 @@ var _osF=openSheet;openSheet=function(id){_osF(id);if(id==="c-tx"){trSelUpd();tr
 document.addEventListener("submit",function(e){if(e.target.id!=="fTx")return;var f=famTr();if(!f)return;var n0=S.tx.length,note=$("mNote").value.trim();
   setTimeout(function(){var t=S.tx.slice(n0).filter(function(x){return x.type==="tr"&&!x.auto})[0];if(!t)return;t.cat="Bonifico in famiglia";t.who=f.from==="Comune"?mem()[0]:f.from;if(!note)t.note="Bonifico "+(f.from==="Comune"?"conto comune":f.from)+" → "+(f.to==="Comune"?"conto comune":f.to);save();render()},0)},true);
 var _rFm=render;render=function(a){_rFm(a);trSelUpd()};
+/* ===== Sicurezza: backup cifrato (PBKDF2-SHA256 + AES-GCM 256, Web Crypto) e blocco con PIN ===== */
+var CRY=!!(window.crypto&&crypto.subtle);
+function b64e(u){var s="";u=new Uint8Array(u);for(var i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s)}
+function b64d(s){var b=atob(s),u=new Uint8Array(b.length);for(var i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u}
+function kDerive(pw,salt,iter){return crypto.subtle.importKey("raw",new TextEncoder().encode(pw),"PBKDF2",false,["deriveKey"]).then(function(k){return crypto.subtle.deriveKey({name:"PBKDF2",salt:salt,iterations:iter,hash:"SHA-256"},k,{name:"AES-GCM",length:256},false,["encrypt","decrypt"])})}
+function encBackup(pw){var salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12)),it=310000;
+  return kDerive(pw,salt,it).then(function(k){return crypto.subtle.encrypt({name:"AES-GCM",iv:iv},k,new TextEncoder().encode(JSON.stringify(S)))}).then(function(ct){return JSON.stringify({kibby:"backup-cifrato",v:1,iter:it,salt:b64e(salt),iv:b64e(iv),data:b64e(ct)})})}
+function isEnc(txt){try{var o=JSON.parse(txt);return o&&o.kibby==="backup-cifrato"?o:null}catch(e){return null}}
+function decBackup(o,pw){return kDerive(pw,b64d(o.salt),o.iter).then(function(k){return crypto.subtle.decrypt({name:"AES-GCM",iv:b64d(o.iv)},k,b64d(o.data))}).then(function(pt){return new TextDecoder().decode(pt)})}
+var ebPend=null;
+function ebMsg(t,bad){var m=$("ebMsg");m.textContent=t;m.style.color=bad?"var(--out)":""}
+(function(){var c=$("c-bak");if(!c)return;c.insertAdjacentHTML("beforeend",'<h2 style="margin-top:24px">Backup cifrato</h2><p class="hint">Il file si apre solo con la password: se qualcuno lo trova, su iCloud o altrove, non può leggerlo. Se dimentichi la password il backup non si recupera, quindi conservala con cura.</p>'+
+  '<div class="g2" style="margin-top:8px"><label>Password<input type="password" id="ebPw" autocomplete="new-password"></label><label>Ripeti la password<input type="password" id="ebPw2" autocomplete="new-password"></label></div>'+
+  '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button type="button" id="ebSave">Salva backup cifrato</button><button type="button" id="ebOpen">Apri backup cifrato</button><input type="file" id="ebIn" hidden accept=".json,application/json,text/plain"></div><p class="hint" id="ebMsg"></p>'+
+  '<h2 style="margin-top:24px">Blocco con PIN</h2><p class="hint" id="pinState"></p><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button type="button" id="pinSet"></button><button type="button" id="pinOff" style="color:var(--out)">Togli il PIN</button></div>')})();
+function ebShare(txt){var name="kibby-backup-cifrato-"+today+".json",blob=new Blob([txt],{type:"application/json"});
+  try{var f=new File([blob],name,{type:"application/json"});if(navigator.canShare&&navigator.canShare({files:[f]})){return navigator.share({files:[f],title:"Backup cifrato KIBBY"}).then(function(){return true},function(){return false})}}catch(x){}
+  if(/\.github\.io$/.test(location.hostname)||location.protocol==="file:"){var a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},1000);return Promise.resolve(true)}
+  $("bTxt").value=txt;return Promise.resolve(null)}
+document.addEventListener("click",function(e){var id=e.target.id;
+  if(id==="ebSave"){if(!CRY)return ebMsg("Il backup cifrato richiede l'app aperta da Safari o dalla schermata Home.",1);var p=$("ebPw").value,q=$("ebPw2").value;
+    if(p.length<8)return ebMsg("Usa una password di almeno 8 caratteri.",1);if(p!==q)return ebMsg("Le due password non coincidono.",1);ebMsg("Cifro i dati…");
+    encBackup(p).then(function(txt){$("ebPw").value="";$("ebPw2").value="";return ebShare(txt)}).then(function(ok){S.lastBak=today;save();var o=$("bakInfo");if(o)o.outerHTML=bakInfo();ebMsg(ok===null?"Backup cifrato pronto nel riquadro di testo in alto: copialo e conservalo.":"Backup cifrato pronto: salvalo su File o iCloud Drive.")}).catch(function(){ebMsg("Non sono riuscito a cifrare il backup.",1)});return}
+  if(id==="ebOpen"){$("ebIn").click();return}});
+function ebTry(o){var p=$("ebPw").value;if(!p){ebPend=o;ebMsg("Questo backup è cifrato: scrivi la password nel primo campo e tocca di nuovo «Apri backup cifrato».",1);$("ebPw").focus();return}
+  ebMsg("Decifro…");decBackup(o,p).then(function(txt){ebPend=null;$("ebPw").value="";$("bTxt").value=txt;$("bImp").click();ebMsg("Backup ripristinato.")}).catch(function(){ebMsg("Password errata oppure file danneggiato.",1)})}
+document.addEventListener("change",function(e){if(e.target.id!=="ebIn")return;var f=e.target.files&&e.target.files[0];e.target.value="";if(!f)return;var r=new FileReader();r.onload=function(){var o=isEnc(String(r.result));if(!o)return ebMsg("Questo file non è un backup cifrato di KIBBY.",1);if(!CRY)return ebMsg("Per aprirlo usa l'app da Safari o dalla schermata Home.",1);ebTry(o)};r.readAsText(f)});
+/* un backup cifrato incollato nel testo o aperto con «Apri backup da file» chiede la password invece di fallire in silenzio */
+document.addEventListener("click",function(e){if(e.target.id!=="bImp")return;var o=isEnc($("bTxt").value);if(!o)return;e.stopImmediatePropagation();e.preventDefault();if(ebPend===o)return;ebTry(o)},true);
+document.addEventListener("click",function(e){if(e.target.id==="ebOpen"&&ebPend){e.stopImmediatePropagation();ebTry(ebPend)}},true);
+/* ===== Blocco con PIN (di questo dispositivo): l'hash del PIN è in localStorage "kibby-pin"; si blocca all'apertura e dopo 1 minuto in background =====
+   È un blocco schermo: i dati sul telefono restano protetti dal codice di sblocco dell'iPhone, non sono cifrati dal PIN. */
+var PINK="kibby-pin",pinBuf="",pinMode=null,pinFirst="",pinFails=0,pinWait=0,hidAt=0;
+function pinRec(){try{return JSON.parse(localStorage.getItem(PINK)||"null")}catch(e){return null}}
+function pinHash(pin,salt){return crypto.subtle.importKey("raw",new TextEncoder().encode(pin),"PBKDF2",false,["deriveBits"]).then(function(k){return crypto.subtle.deriveBits({name:"PBKDF2",salt:salt,iterations:150000,hash:"SHA-256"},k,256)}).then(b64e)}
+function pinUI(){var r=pinRec(),s=$("pinState"),b=$("pinSet"),o=$("pinOff");if(!s)return;s.textContent=r?"Attivo: KIBBY chiede il PIN all'apertura e quando torni dopo più di un minuto. Il PIN vale solo su questo telefono.":"Disattivo. Con il PIN nessuno apre KIBBY anche se ha in mano il tuo telefono sbloccato.";b.textContent=r?"Cambia PIN":"Imposta un PIN";o.hidden=!r}
+function pinShow(mode){pinMode=mode;pinBuf="";pinFirst="";var L=$("pinLock");if(!L){document.body.insertAdjacentHTML("beforeend",'<div id="pinLock" style="position:fixed;inset:0;z-index:200;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;gap:14px;touch-action:manipulation">'+
+    '<svg width="56" height="56" viewBox="0 0 72 72" aria-hidden="true"><rect width="72" height="72" rx="18" fill="#7A3FE0"/><path d="M14 36L36 17l22 19" stroke="#EFE8DE" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="36" cy="45" r="12.5" fill="#F4B740"/></svg>'+
+    '<b id="pinT" style="font:800 20px var(--ff)"></b><div id="pinDots" style="display:flex;gap:12px;height:18px"></div><p id="pinM" class="hint" style="min-height:18px;margin:0;text-align:center"></p>'+
+    '<div class="calc" style="width:100%;max-width:300px">'+[1,2,3,4,5,6,7,8,9].map(function(n){return '<button type="button" data-pin="'+n+'">'+n+'</button>'}).join("")+'<button type="button" class="fn" data-pin="x" id="pinX">Annulla</button><button type="button" data-pin="0">0</button><button type="button" class="fn" data-pin="b">⌫</button></div>'+
+    '<button type="button" id="pinForgot" style="border:0;background:transparent;color:var(--mute);font-size:13px">Ho dimenticato il PIN</button></div>');L=$("pinLock")}
+  L.style.display="flex";$("pinX").style.visibility=mode==="unlock"?"hidden":"visible";$("pinForgot").hidden=mode!=="unlock";pinDraw(mode==="unlock"?"Inserisci il PIN":mode==="off"?"PIN attuale per disattivarlo":"Scegli un PIN di 4-6 cifre","")}
+function pinDraw(t,m){if(t!==null)$("pinT").textContent=t;if(m!==null)$("pinM").textContent=m;var r=pinRec(),n=pinMode==="unlock"||pinMode==="off"?(r?r.n:4):Math.max(4,pinBuf.length);$("pinDots").innerHTML=Array.from({length:n}).map(function(_,i){return '<i style="width:14px;height:14px;border-radius:50%;border:2px solid var(--brand);background:'+(i<pinBuf.length?"var(--brand)":"transparent")+'"></i>'}).join("")}
+function pinHide(){var L=$("pinLock");if(L)L.style.display="none";pinMode=null;pinBuf=""}
+function pinCheck(){var r=pinRec();if(!r)return pinHide();if(Date.now()<pinWait)return pinDraw(null,"Troppi tentativi: riprova tra "+Math.ceil((pinWait-Date.now())/1000)+" secondi.");
+  pinHash(pinBuf,b64d(r.s)).then(function(h){if(h===r.h){pinFails=0;if(pinMode==="off"){localStorage.removeItem(PINK);pinUI();perkToast(["PIN disattivato."])}pinHide()}
+    else{pinFails++;pinBuf="";if(pinFails>=5){pinWait=Date.now()+30000;pinFails=0}pinDraw(null,pinWait>Date.now()?"Troppi tentativi: riprova tra 30 secondi.":"PIN errato.");try{if(navigator.vibrate)navigator.vibrate(80)}catch(x){}}})}
+function pinKey(k){if(!pinMode)return;if(k==="x"){pinHide();return}if(k==="b"){pinBuf=pinBuf.slice(0,-1);return pinDraw(null,"")}if(pinBuf.length>=6)return;pinBuf+=k;
+  var r=pinRec();if(pinMode==="unlock"||pinMode==="off"){pinDraw(null,"");if(r&&pinBuf.length===r.n)pinCheck();return}
+  pinDraw(null,pinBuf.length>=4?"Tocca Conferma, oppure aggiungi altre cifre (fino a 6).":"");
+  if(pinBuf.length>=4&&!$("pinOk")){$("pinM").insertAdjacentHTML("afterend",'<button type="button" id="pinOk" class="primary" style="max-width:300px">Conferma</button>')}}
+function pinConfirm(){if(pinBuf.length<4)return;if(!pinFirst){pinFirst=pinBuf;pinBuf="";var ok=$("pinOk");if(ok)ok.remove();return pinDraw("Ripeti il PIN","")}
+  if(pinBuf!==pinFirst){pinFirst="";pinBuf="";var ok2=$("pinOk");if(ok2)ok2.remove();return pinDraw("Scegli un PIN di 4-6 cifre","I due PIN non coincidono: riprova.")}
+  var salt=crypto.getRandomValues(new Uint8Array(16)),pin=pinBuf;pinHash(pin,salt).then(function(h){localStorage.setItem(PINK,JSON.stringify({s:b64e(salt),h:h,n:pin.length}));var ok3=$("pinOk");if(ok3)ok3.remove();pinHide();pinUI();perkToast(["PIN attivato su questo telefono."])})}
+document.addEventListener("click",function(e){var t=e.target,b=t.closest&&t.closest("[data-pin]");if(b){pinKey(b.getAttribute("data-pin"));return}
+  if(t.id==="pinOk"){pinConfirm();return}
+  if(t.id==="pinSet"){if(!CRY)return perkToast(["Il PIN richiede l'app aperta da Safari o dalla schermata Home."]);pinShow("set");return}
+  if(t.id==="pinOff"){pinShow("off");return}
+  if(t.id==="pinForgot"){if(!confirm("Senza PIN non posso aprire i dati. Puoi cancellare i dati di KIBBY su questo telefono e poi ripristinarli da un backup. Vuoi cancellarli?"))return;if(!confirm("Confermi? I dati di questo telefono verranno cancellati definitivamente."))return;
+    try{localStorage.removeItem(KEY);localStorage.removeItem(PINK)}catch(x){}location.reload()}});
+document.addEventListener("keydown",function(e){if(!pinMode)return;if(/^[0-9]$/.test(e.key)){e.preventDefault();pinKey(e.key)}else if(e.key==="Backspace"){e.preventDefault();pinKey("b")}else if(e.key==="Enter"&&$("pinOk")){e.preventDefault();pinConfirm()}},true);
+document.addEventListener("visibilitychange",function(){if(document.hidden){hidAt=Date.now();return}if(pinRec()&&!pinMode&&hidAt&&Date.now()-hidAt>60000)pinShow("unlock")});
+var _osPin=openSheet;openSheet=function(id){_osPin(id);if(id==="c-bak"){pinUI();ebMsg("")}};
+if(pinRec()&&CRY)pinShow("unlock");
 var _rHs=render;render=function(a){if(histSnap()&&(!ref||!first))save();_rHs(a);$("hCh").innerHTML=chHtml()};
 $("wTax").hidden=true;
 if(run())save();
