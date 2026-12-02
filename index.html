@@ -278,6 +278,7 @@ details.mo>div{padding:12px 2px 0}
 <div class="card fc" id="c-stat"><div id="statBody"></div></div>
 <div class="card fc" id="c-bud"><div id="budBody"></div></div>
 <div class="card fc" id="c-px"><div id="pxBody"></div></div>
+<div class="card fc" id="c-subs"><div id="subsBody"></div></div>
 <div class="card fc" id="c-plan"><h2 id="plT">Nuova spesa prevista</h2><form id="fPlan" class="g2">
   <label class="full">Che cosa<input id="plN" maxlength="40" required placeholder="Es. Assicurazione auto, Regali di Natale, Vacanze"></label>
   <label>Importo (€)<input id="plA" type="number" min="0" step="0.01" inputmode="decimal" required></label>
@@ -316,6 +317,7 @@ details.mo>div{padding:12px 2px 0}
   <div class="card hero"><div class="lbl">Patrimonio netto</div><p class="big" id="nw"></p>
     <div id="nwBar" class="nwbar"></div><div class="g2" style="margin-top:12px"><div class="tapb" data-go="acc"><div class="lbl">Liquidità ›</div><b id="liq"></b></div><div class="tapb" data-go="inv"><div class="lbl">Investito ›</div><b id="invt"></b></div></div></div>
   <div class="card"><h2 class="hgo" data-go="tx">Questo mese</h2><div class="g2 tapb" data-go="tx"><div><div class="lbl">Entrate</div><b class="inc" id="min"></b></div><div><div class="lbl">Uscite</div><b class="out" id="mout"></b></div></div><button type="button" data-open="c-stat" style="margin-top:12px;width:100%">📊 Statistiche e report</button></div>
+  <div class="card" id="cFc"><h2>Saldo previsto</h2><div id="hFc"></div></div>
   <div class="card" id="cBud"><h2 style="display:flex;justify-content:space-between;align-items:center">Budget del mese <button type="button" data-open="c-bud">Imposta</button></h2><div id="hBud"></div></div>
   <div class="card" id="cPlan"><h2 style="display:flex;justify-content:space-between;align-items:center">Spese previste <button type="button" data-plopen="">+ Nuova</button></h2><div id="hPlan"></div></div>
   <div class="card"><h2 class="hgo" data-go="tx">Prossime scadenze (30 giorni)</h2><div id="hDue"></div></div>
@@ -357,7 +359,7 @@ details.mo>div{padding:12px 2px 0}
     <p class="hint full" id="rHint"></p>
     <button class="primary full" type="submit" id="rSub">Aggiungi regola</button><button type="button" class="full" id="rCancel" hidden>Annulla modifica</button>
   </form></div>
-  <div class="card"><h2 style="display:flex;justify-content:space-between;align-items:center">Regole ricorrenti <button type="button" data-open="c-rec">+ Nuova</button></h2><div id="lRec"></div></div>
+  <div class="card"><h2 style="display:flex;justify-content:space-between;align-items:center">Regole ricorrenti <span style="display:flex;gap:6px"><button type="button" data-open="c-subs">Abbonamenti</button><button type="button" data-open="c-rec">+ Nuova</button></span></h2><div id="lRec"></div></div>
 </section>
 
 <section id="p-acc" hidden>
@@ -1661,6 +1663,37 @@ function confetti(){if(matchMedia("(prefers-reduced-motion: reduce)").matches)re
 function chWonNow(){var any=null;(S.ch||[]).forEach(function(c){if(c.won)return;var v=chProg(c),cat=c.k==="cat",ok=cat?(c.end<today&&v<=c.amt):v>=c.amt;if(ok){c.won=today;any=c}});return any}
 var _rCf=render;render=function(a){_rCf(a);if(!S.cfInit){if(S.ch&&S.ch.length){chWonNow()}S.cfInit=1;return}var w=chWonNow();if(w){save();setTimeout(function(){confetti();perkToast(["🏆 Challenge vinta: complimenti!"])},150)}};
 document.addEventListener("click",function(e){if(e.target.id!=="plAccB")return;var p=plEdit&&plById(plEdit);if(!p)return;var before=plSaved(p)>=p.amt;setTimeout(function(){var q=plById(p.id);if(q&&!before&&plSaved(q)>=q.amt)confetti()},60)},true);
+/* ===== Saldo previsto: liquidità di oggi + ricorrenze, movimenti futuri e spese previste nei prossimi 30/60/90 giorni ===== */
+var fcDays=30;
+function own(id){var a=accById(id);return a&&atype(a)!=="persona"&&!a.closed}
+function fcEvents(days){var end=new Date(today+"T00:00");end.setDate(end.getDate()+days);end=iso(end);var E=[];
+  S.rec.forEach(function(r){if(!own(r.acc))return;var n=r.n||0,d,g=0;while((d=recDate(r,n))<=end&&g++<500){if(d>today){var v=r.kind==="interessi"?r.amt*(1-(r.tax==null?26:r.tax)/100):r.amt;E.push({d:d,v:r.dir==="in"?v:-v,l:r.name})}n++}});
+  S.tx.forEach(function(t){if(t.date<=today||t.date>end)return;if(t.type==="in"&&own(t.acc))E.push({d:t.date,v:t.amt,l:t.note||t.cat});else if(t.type==="out"&&own(t.acc))E.push({d:t.date,v:-t.amt,l:t.note||t.cat});
+    else if(t.type==="tr"){var a=own(t.acc),b=own(t.to);if(a&&!b)E.push({d:t.date,v:-t.amt,l:t.note||"Giroconto"});else if(b&&!a)E.push({d:t.date,v:t.amt,l:t.note||"Giroconto"})}});
+  (S.plan||[]).forEach(function(p){if(p.due>today&&p.due<=end)E.push({d:p.due,v:-p.amt,l:"Spesa prevista: "+p.name})});
+  return E.sort(function(a,b){return a.d.localeCompare(b.d)})}
+function fcHtml(){var start=S.acc.filter(function(a){return own(a.id)}).reduce(function(s,a){return s+bal(a)},0),E=fcEvents(fcDays),pts=[[today,start]],cur=start,mn=start,mnd=today;
+  E.forEach(function(e){cur+=e.v;pts.push([e.d,cur]);if(cur<mn){mn=cur;mnd=e.d}});var endv=cur,W=320,H=110,P=6,t0=+new Date(today+"T00:00"),t1=t0+fcDays*864e5,vs=pts.map(function(p){return p[1]}).concat([0]),lo=Math.min.apply(null,vs),hi=Math.max.apply(null,vs);if(hi-lo<1){hi+=1;lo-=1}
+  function X(d){return P+(new Date(d+"T00:00")-t0)/(t1-t0)*(W-2*P)}function Y(v){return P+(1-(v-lo)/(hi-lo))*(H-2*P)}
+  var path="M"+X(today).toFixed(1)+" "+Y(start).toFixed(1);pts.slice(1).forEach(function(p,i){path+="H"+X(p[0]).toFixed(1)+"V"+Y(p[1]).toFixed(1)});path+="H"+(W-P);
+  var neg=mn<0,seg='<div class="hseg">'+[30,60,90].map(function(n){return '<button type="button" data-fcd="'+n+'" aria-pressed="'+(fcDays===n)+'">'+n+' giorni</button>'}).join("")+'</div>';
+  return seg+'<p style="margin:2px 0 4px"><b class="bl'+(endv<0?' out':'')+'">'+eur.format(endv)+'</b> <small class="sbt" style="display:inline">tra '+fcDays+' giorni · oggi '+eur.format(start)+'</small></p>'+
+    '<svg viewBox="0 0 '+W+' '+H+'" preserveAspectRatio="none" style="width:100%;height:110px;display:block" role="img" aria-label="Andamento previsto della liquidità">'+(lo<0?'<line x1="0" x2="'+W+'" y1="'+Y(0).toFixed(1)+'" y2="'+Y(0).toFixed(1)+'" stroke="var(--out)" stroke-dasharray="3 3" stroke-width="1" vector-effect="non-scaling-stroke"/>':'')+'<path d="'+path+'" fill="none" stroke="'+(neg?"var(--out)":"var(--brand)")+'" stroke-width="2.5" vector-effect="non-scaling-stroke"/></svg>'+
+    (neg?'<p class="hint" style="color:var(--out)">⚠︎ Il '+fmtD(mnd)+' potresti andare in rosso di '+eur.format(-mn)+'.</p>':'<p class="hint">Punto più basso: '+eur.format(mn)+(mnd!==today?' il '+fmtD(mnd):' oggi')+'.</p>')+
+    (E.length?E.slice(0,5).map(function(e){return '<div class="row" style="padding:6px 0"><span>'+esc(e.l)+'<small>'+fmtD(e.d)+'</small></span><b class="'+(e.v<0?"out":"inc")+'">'+(e.v<0?"−":"+")+eur.format(Math.abs(e.v))+'</b></div>'}).join("")+(E.length>5?'<p class="hint">e altri '+(E.length-5)+' movimenti previsti.</p>':''):'<p class="empty">Nessuna entrata o uscita prevista: aggiungi stipendio, abbonamenti e spese previste per vedere il futuro.</p>')}
+document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("[data-fcd]");if(!b)return;fcDays=+b.getAttribute("data-fcd");$("hFc").innerHTML=fcHtml()});
+/* ===== Riepilogo abbonamenti: regole ricorrenti + abbonamenti rilevati dai movimenti senza regola ===== */
+var PERY={w:52,m:12,q:4,a:1};
+function subsData(){var L=S.rec.filter(function(r){return r.dir==="out"&&(r.kind==="abbonamento"||r.cat==="Abbonamenti")}).map(function(r){var y=r.amt*(PERY[r.freq]||12);return{n:r.name,ic:ri(r),y:y,m:y/12,f:FREQ[r.freq],next:recDate(r,r.n||0),rule:1}}),seen={};
+  L.forEach(function(x){seen[nz(x.n)]=1});var from=addM(today,-12),G={};
+  S.tx.forEach(function(t){if(t.type!=="out"||t.cat!=="Abbonamenti"||t.rid||t.date<from||t.date>today)return;var k=nz(t.sub||t.note||"Abbonamento");if(seen[k])return;var g=G[k]=G[k]||{n:t.sub||t.note||"Abbonamento",t:0,c:0,last:"",tx:t,ds:[]};g.t+=t.amt;g.c++;g.ds.push(t.date);if(t.date>g.last)g.last=t.date});
+  Object.keys(G).forEach(function(k){var g=G[k],ds=g.ds.sort(),avg=g.t/g.c,y=g.c>1?avg*365/Math.max(7,(new Date(ds[ds.length-1]+"T00:00")-new Date(ds[0]+"T00:00"))/864e5/(g.c-1)):avg;L.push({n:g.n,ic:ti(g.tx),y:y,m:y/12,f:g.c+(g.c===1?" pagamento":" pagamenti")+" in 12 mesi",next:"",rule:0,last:g.last})});return L.sort(function(a,b){return b.y-a.y})}
+function subsHtml(){var L=subsData(),ty=L.reduce(function(s,x){return s+x.y},0);
+  return '<h2>Abbonamenti</h2>'+(L.length?'<div class="g2 ivt">'+cell("Al mese",eur.format(ty/12),"out")+cell("All'anno",eur.format(ty),"out")+cell("In 5 anni",eur.format(ty*5))+cell("Abbonamenti",String(L.length))+'</div>'+
+    L.map(function(x){return '<div class="row"><span class="ent">'+x.ic+'<span>'+esc(x.n)+'<small>'+esc(x.f)+(x.next?' · prossimo '+fmtD(x.next):x.last?' · ultimo '+fmtD(x.last):'')+(x.rule?'':' · senza regola')+'</small></span></span><span style="text-align:right"><b class="out">'+eur.format(x.m)+'</b><small class="sbt">al mese · '+eur.format(x.y)+'/anno</small></span></div>'}).join("")+
+    '<p class="hint">Contano le regole ricorrenti di tipo abbonamento e i movimenti in categoria Abbonamenti degli ultimi 12 mesi. Trasforma quelli «senza regola» in ricorrenze per vederne i rinnovi.</p>':'<p class="empty">Nessun abbonamento: aggiungili come ricorrenze (Netflix, Spotify…) o registra le spese nella categoria Abbonamenti.</p>')}
+var _osSb=openSheet;openSheet=function(id){_osSb(id);if(id==="c-subs")$("subsBody").innerHTML=subsHtml()};
+var _rFc=render;render=function(a){_rFc(a);$("hFc").innerHTML=fcHtml()};
 var _rHs=render;render=function(a){if(histSnap()&&(!ref||!first))save();_rHs(a);$("hCh").innerHTML=chHtml()};
 $("wTax").hidden=true;
 if(run())save();
