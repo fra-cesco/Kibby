@@ -1,0 +1,15 @@
+{
+  "appId": "it.kibby.app",
+  "appName": "KIBBY",
+  "webDir": "www",
+  "backgroundColor": "#EFE8DE",
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#EFE8DE",
+    "limitsNavigationsToAppBoundDomains": false
+  },
+  "android": {
+    "backgroundColor": "#EFE8DE",
+    "allowMixedContent": false
+  }
+}

@@ -1,0 +1,43 @@
+# Build dell'app nativa KIBBY (Capacitor). Si avvia a mano da GitHub: Actions → "App per gli store" → Run workflow.
+# Android: APK di prova installabile. iOS: compilazione per simulatore (senza firma) per verificare il progetto.
+# La firma e il caricamento negli store richiedono gli account sviluppatore: vedi mobile/README.md.
+name: App per gli store
+on:
+  workflow_dispatch:
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: mobile } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - run: npm install
+      - run: npm run android:add
+      - name: Compila l'APK di prova
+        run: cd android && chmod +x gradlew && ./gradlew assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kibby-android-prova
+          path: mobile/android/app/build/outputs/apk/debug/app-debug.apk
+
+  ios:
+    runs-on: macos-latest
+    defaults: { run: { working-directory: mobile } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: npm install
+      - run: npm run ios:add
+      - name: Autorizzazioni e dichiarazioni in Info.plist
+        run: |
+          P=ios/App/App/Info.plist
+          /usr/libexec/PlistBuddy -c "Add :NSCameraUsageDescription string 'KIBBY usa la fotocamera solo per allegare la foto di uno scontrino a un movimento. La foto resta sul tuo iPhone.'" $P || true
+          /usr/libexec/PlistBuddy -c "Add :NSPhotoLibraryUsageDescription string 'KIBBY accede alle foto solo per allegare uno scontrino a un movimento. La foto resta sul tuo iPhone.'" $P || true
+          /usr/libexec/PlistBuddy -c "Add :ITSAppUsesNonExemptEncryption bool false" $P || true
+      - name: Compila per il simulatore (senza firma)
+        run: xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build | tail -n 40

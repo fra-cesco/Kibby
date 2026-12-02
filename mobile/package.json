@@ -1,0 +1,22 @@
+{
+  "name": "kibby-mobile",
+  "version": "1.0.0",
+  "private": true,
+  "description": "KIBBY come app nativa per iOS e Android (Capacitor). Il codice dell'app è ../index.html.",
+  "scripts": {
+    "www": "node scripts/prepare-www.mjs",
+    "assets": "capacitor-assets generate --iconBackgroundColor '#7A3FE0' --iconBackgroundColorDark '#7A3FE0' --splashBackgroundColor '#EFE8DE' --splashBackgroundColorDark '#0A0A0A'",
+    "sync": "npm run www && cap sync",
+    "android:add": "npm run www && cap add android && npm run assets && cap sync android",
+    "ios:add": "npm run www && cap add ios && npm run assets && cap sync ios"
+  },
+  "dependencies": {
+    "@capacitor/android": "^7.0.0",
+    "@capacitor/core": "^7.0.0",
+    "@capacitor/ios": "^7.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^3.0.5",
+    "@capacitor/cli": "^7.0.0"
+  }
+}
