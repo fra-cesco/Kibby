@@ -230,7 +230,7 @@ details.mo>div{padding:12px 2px 0}
     <div id="subGrid" class="full" hidden></div>
     <details class="full mo" id="mMore"><summary><span id="mSum"></span><span class="mo-t">Più opzioni</span></summary><div class="g2">
       <label>Data<input id="mDate" type="date" required></label>
-      <label><span id="mAccL">Conto</span><select id="mAcc"></select></label>
+      <label><span id="mAccL">Conto</span><select id="mAcc"></select></label><label class="full">Etichette<input id="mTags" list="tagList" maxlength="60" autocomplete="off" placeholder="vacanza2027, casa"></label><label class="full" id="wFx" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="mFx"> <span style="color:var(--ink);font-size:15px">Spesa in valuta estera</span></label><div id="fxBox" class="full g2" hidden><label>Importo in valuta<input id="fxAmt" type="number" step="0.01" min="0" inputmode="decimal"></label><label>Valuta<select id="fxCur"></select></label><label class="full"><span id="fxRateL">Cambio: 1 € =</span><input id="fxRate" type="number" step="0.0001" min="0" inputmode="decimal"></label><p class="hint full" id="fxHint"></p></div>
       <label id="wBon" hidden>Tipo di bonifico<select id="mBon"><option value="ord">Ordinario</option><option value="ist">Istantaneo</option><option value="est">Estero</option></select></label>
       <label class="full">Ripeti<select id="mRep"><option value="">Non si ripete</option><option value="w">Ogni settimana</option><option value="m">Ogni mese</option><option value="q">Ogni 3 mesi</option><option value="a">Ogni anno</option></select></label>
       <label class="full" id="wSplit" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="mSplit"> <span style="color:var(--ink);font-size:15px">Usa più conti per questo movimento</span></label>
@@ -255,7 +255,7 @@ details.mo>div{padding:12px 2px 0}
 <label id="wETo">Verso il conto<select id="eTo"></select></label>
 <label id="wECat" class="full">Categoria<select id="eCat"></select></label>
 <label id="wEWho" class="full">Chi<select id="eWho"></select></label>
-<label class="full">Nota<input id="eNote" maxlength="60"></label>
+<label class="full">Nota<input id="eNote" maxlength="60"></label><label class="full">Etichette<input id="eTags" list="tagList" maxlength="60" autocomplete="off" placeholder="vacanza2027, casa"></label>
 <button class="primary full" type="submit">Salva modifiche</button></form></div>
 <div class="card fc" id="c-settle"><h2 id="sTitle">Salda</h2><p class="hint" id="sHint"></p>
 <form id="fSet" class="g2"><label>Importo (€)<input id="sAmt" type="number" inputmode="decimal" step="0.01" min="0" required></label><label>Data<input id="sDate" type="date" required></label><label class="full" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="sSplit"> <span style="color:var(--ink);font-size:15px">Usa più conti</span></label><label class="full" id="wSAcc">Conto<select id="sAcc"></select></label><div id="sBox" class="full" hidden></div><button class="primary full" type="submit" id="sSub">Conferma pagamento</button></form></div>
@@ -279,6 +279,7 @@ details.mo>div{padding:12px 2px 0}
 <div class="card fc" id="c-bud"><div id="budBody"></div></div>
 <div class="card fc" id="c-px"><div id="pxBody"></div></div>
 <div class="card fc" id="c-subs"><div id="subsBody"></div></div>
+<div class="card fc" id="c-tags"><div id="tagsBody"></div></div><datalist id="tagList"></datalist>
 <div class="card fc" id="c-plan"><h2 id="plT">Nuova spesa prevista</h2><form id="fPlan" class="g2">
   <label class="full">Che cosa<input id="plN" maxlength="40" required placeholder="Es. Assicurazione auto, Regali di Natale, Vacanze"></label>
   <label>Importo (€)<input id="plA" type="number" min="0" step="0.01" inputmode="decimal" required></label>
@@ -338,7 +339,7 @@ details.mo>div{padding:12px 2px 0}
 
 <section id="p-tx" hidden>
   <div class="card" id="cGrp"><h2 style="display:flex;justify-content:space-between;align-items:center">Gruppi di spesa <button type="button" data-open="c-gnew">+ Nuovo</button></h2><div id="lGrp"></div></div>
-  <div class="card"><h2 style="display:flex;justify-content:space-between;align-items:center">Movimenti <button type="button" data-open="c-fam">Famiglia</button> <button type="button" data-open="c-cat">Categorie</button> <button type="button" data-open="c-imp">Importa</button></h2>
+  <div class="card"><h2 style="display:flex;justify-content:space-between;align-items:center">Movimenti <button type="button" data-open="c-fam">Famiglia</button> <button type="button" data-open="c-cat">Categorie</button> <button type="button" data-open="c-imp">Importa</button> <button type="button" data-open="c-tags">Etichette</button></h2>
 <div class="g2" style="margin-bottom:8px"><input id="fQ" placeholder="Cerca movimenti…"><select id="fM"></select><select id="fS" style="grid-column:1/-1"><option value="d">Più recenti</option><option value="a">Per importo</option><option value="n">Alfabetico</option></select></div><div id="lTx"></div></div>
 </section>
 
@@ -891,9 +892,9 @@ function render(skipAcc){balC=null;today=iso(new Date());if(subFlag)closeSheet()
 
   var fq=($("fQ").value||"").toLowerCase(),fm=$("fM").value,so=$("fS").value,ms={};S.tx.forEach(function(t){ms[t.date.slice(0,7)]=1});
   $("fM").innerHTML='<option value="">Tutti i mesi</option>'+Object.keys(ms).sort().reverse().map(function(k){return '<option value="'+k+'"'+(k===fm?" selected":"")+'>'+k+'</option>'}).join("");
-  var tx=S.tx.filter(function(t){return(!fm||t.date.slice(0,7)===fm)&&(!fq||((t.note||"")+" "+t.cat+" "+(t.sub||"")+" "+(t.who||"")+" "+accName(t.acc)).toLowerCase().indexOf(fq)>=0)}).sort(function(a,b){return so==="a"?b.amt-a.amt:so==="n"?(a.note||a.cat).localeCompare(b.note||b.cat,"it"):b.date.localeCompare(a.date)}).slice(0,150);
+  var tx=S.tx.filter(function(t){return(!fm||t.date.slice(0,7)===fm)&&(!fq||((t.note||"")+" "+txTags(t).map(function(x){return "#"+x}).join(" ")+" "+t.cat+" "+(t.sub||"")+" "+(t.who||"")+" "+accName(t.acc)).toLowerCase().indexOf(fq)>=0)}).sort(function(a,b){return so==="a"?b.amt-a.amt:so==="n"?(a.note||a.cat).localeCompare(b.note||b.cat,"it"):b.date.localeCompare(a.date)}).slice(0,150);
   $("lTx").innerHTML=tx.length?tx.map(function(t){var tr=t.type==="tr",sg=t.type==="in"?"+":tr?"":"−";
-    var sub=fmtD(t.date)+' · '+(tr?esc(accName(t.acc))+" → "+esc(accName(t.to)):esc(accName(t.acc))+' · '+esc(t.cat)+(t.sub?" › "+esc(t.sub):"")+(t.who&&mem().length>1?" · "+esc(t.who):""))+(t.auto?' · automatico':'');
+    var sub=fmtD(t.date)+' · '+(tr?esc(accName(t.acc))+" → "+esc(accName(t.to)):esc(accName(t.acc))+' · '+esc(t.cat)+(t.sub?" › "+esc(t.sub):"")+(t.who&&mem().length>1?" · "+esc(t.who):""))+(t.auto?' · automatico':'')+(t.fx?' · '+String(t.fx.a.toFixed(2)).replace('.',',')+' '+esc(t.fx.c):'')+((t.tags||[]).length?' · '+t.tags.map(function(x){return '#'+esc(x)}).join(' '):'')+(t.ph?' · 📷':'');
     return '<div class="row tap" data-row="'+t.id+'"><span class="ent">'+ti(t)+'<span>'+esc(t.note||t.sub||t.cat)+'<small>'+sub+'</small></span></span><span style="display:flex;gap:8px;align-items:center"><b class="amt '+(t.type==="in"?"inc":tr?"trf":"out")+'">'+sg+eur.format(t.amt)+'</b><button class="x" data-d="'+t.id+'" aria-label="Elimina">✕</button></span></div>'}).join(""):'<p class="empty">Ancora nessun movimento.</p>';
 
   $("lRec").innerHTML=S.rec.length?S.rec.map(function(r){return '<div class="row"><span class="ent">'+ri(r)+'<span>'+esc(r.name)+'<small>'+FREQ[r.freq]+' · prossima '+fmtD(recDate(r,r.n||0))+' · '+esc(accName(r.acc))+'</small></span></span><span style="display:flex;gap:8px;align-items:center"><b class="amt '+(r.dir==="in"?"inc":"out")+'">'+(r.dir==="in"?"+":"−")+eur.format(r.amt)+'</b><button class="x" data-e="'+r.id+'" aria-label="Modifica">'+I("pencil",16)+'</button><button class="x" data-r="'+r.id+'" aria-label="Elimina">✕</button></span></div>'}).join(""):'<p class="empty">Nessuna regola. Aggiungi stipendio, abbonamenti e utenze.</p>';
@@ -1694,6 +1695,31 @@ function subsHtml(){var L=subsData(),ty=L.reduce(function(s,x){return s+x.y},0);
     '<p class="hint">Contano le regole ricorrenti di tipo abbonamento e i movimenti in categoria Abbonamenti degli ultimi 12 mesi. Trasforma quelli «senza regola» in ricorrenze per vederne i rinnovi.</p>':'<p class="empty">Nessun abbonamento: aggiungili come ricorrenze (Netflix, Spotify…) o registra le spese nella categoria Abbonamenti.</p>')}
 var _osSb=openSheet;openSheet=function(id){_osSb(id);if(id==="c-subs")$("subsBody").innerHTML=subsHtml()};
 var _rFc=render;render=function(a){_rFc(a);$("hFc").innerHTML=fcHtml()};
+/* ===== Etichette: t.tags[] e #parole nella nota; report per etichetta ===== */
+function tagsParse(s){return String(s||"").split(/[,#\s]+/).map(function(x){return x.trim().toLowerCase().replace(/[^\p{L}\p{N}_-]/gu,"")}).filter(Boolean).filter(function(x,i,a){return a.indexOf(x)===i}).slice(0,6)}
+function txTags(t){var L=(t.tags||[]).slice(),m=String(t.note||"").match(/#[\p{L}\p{N}_-]+/gu)||[];m.forEach(function(x){x=x.slice(1).toLowerCase();if(L.indexOf(x)<0)L.push(x)});return L}
+function tagStats(){var M={};S.tx.forEach(function(t){txTags(t).forEach(function(k){var g=M[k]=M[k]||{k:k,o:0,i:0,n:0,last:""};g.n++;if(t.type==="out")g.o+=t.amt;else if(t.type==="in")g.i+=t.amt;if(t.date>g.last)g.last=t.date})});return Object.keys(M).map(function(k){return M[k]}).sort(function(a,b){return b.last.localeCompare(a.last)})}
+function tagsHtml(){var L=tagStats();return '<h2>Etichette</h2><p class="hint">Raggruppa movimenti di categorie diverse, per esempio tutte le spese di una vacanza. Le aggiungi in «Più opzioni» del movimento, oppure scrivendo #parola nella nota.</p>'+
+  (L.length?L.map(function(g){return '<div class="row tap" data-tagf="'+esc(g.k)+'"><span class="ent">'+chip("tag",hue(g.k),1)+'<span>#'+esc(g.k)+'<small>'+g.n+(g.n===1?" movimento":" movimenti")+' · ultimo '+fmtD(g.last)+(g.i?' · entrate '+eur.format(g.i):'')+'</small></span></span><b class="out">'+eur.format(g.o)+'</b></div>'}).join(""):'<p class="empty">Ancora nessuna etichetta.</p>')}
+var _osT=openSheet;openSheet=function(id){_osT(id);if(id==="c-tags")$("tagsBody").innerHTML=tagsHtml();if(id==="c-tx"&&!$("mAmt").value)fxReset()};
+document.addEventListener("click",function(e){var r=e.target.closest&&e.target.closest("[data-tagf]");if(r){var k=r.getAttribute("data-tagf");closeSheet();tab="tx";$("fM").value="";$("fQ").value="#"+k;render();window.scrollTo(0,0);return}
+  if(e.target.closest&&e.target.closest("[data-et]"))setTimeout(function(){var t=S.tx.filter(function(x){return x.id===editTx})[0];if(t&&$("eTags"))$("eTags").value=(t.tags||[]).join(", ")},0)});
+/* ===== Spese in valuta estera: importo in valuta e cambio, KIBBY registra l'equivalente in euro (t.fx) ===== */
+var FXD={USD:1.08,GBP:0.85,CHF:0.95,JPY:160,CNY:7.8,AUD:1.65,CAD:1.48,SEK:11.4,NOK:11.6,DKK:7.46,PLN:4.3,CZK:25,HUF:395,TRY:35,AED:3.97,THB:38,MXN:19,BRL:5.9};
+$("fxCur").innerHTML=Object.keys(FXD).map(function(c){return '<option>'+c+'</option>'}).join("");
+function fxRate(c){return (S.fx&&+S.fx[c])||FXD[c]||1}
+function fxReset(){$("mFx").checked=false;$("fxBox").hidden=true;$("mAmt").readOnly=false;$("fxAmt").value="";$("mTags").value=""}
+function fxUpd(){var on=$("mFx").checked;$("fxBox").hidden=!on;$("mAmt").readOnly=on;if(!on){$("fxHint").textContent="";return}var c=$("fxCur").value,a=parseFloat($("fxAmt").value)||0,r=parseFloat($("fxRate").value)||0;
+  $("fxRateL").textContent="Cambio: quanti "+c+" per 1 €";if(a>0&&r>0){$("mAmt").value=(Math.round(a/r*100)/100).toFixed(2);$("mAmt").dispatchEvent(new Event("input",{bubbles:true}))}
+  $("fxHint").textContent=a>0&&r>0?a.toFixed(2).replace(".",",")+" "+c+" = "+eur.format(a/r)+". Cambio "+(S.fx&&S.fx[c]?"che hai usato l'ultima volta":"indicativo")+": controlla quello applicato dalla tua banca.":"Scrivi l'importo in "+c+" e il cambio."}
+document.addEventListener("change",function(e){var id=e.target.id;if(id==="mFx"){if(e.target.checked){$("fxRate").value=fxRate($("fxCur").value);if(!$("fxAmt").value&&parseFloat($("mAmt").value)>0)$("fxAmt").value=""}fxUpd()}else if(id==="fxCur"){$("fxRate").value=fxRate(e.target.value);fxUpd()}});
+document.addEventListener("input",function(e){if(e.target.id==="fxAmt"||e.target.id==="fxRate")fxUpd()});
+/* al salvataggio: etichette su tutti i movimenti nuovi, valuta sul movimento principale */
+document.addEventListener("submit",function(e){if(e.target.id==="fTx"){var tg=tagsParse($("mTags").value),on=$("mFx").checked,fx=on?{c:$("fxCur").value,a:Math.round((parseFloat($("fxAmt").value)||0)*100)/100,r:parseFloat($("fxRate").value)||0}:null,n0=S.tx.length;
+    if(fx&&!(fx.a>0&&fx.r>0))fx=null;setTimeout(function(){var nw=S.tx.slice(n0).filter(function(t){return !t.auto&&!t.gx});if(!nw.length)return;if(tg.length)nw.forEach(function(t){t.tags=tg});
+      if(fx){var m=nw.filter(function(t){return t.type!=="tr"})[0]||nw[0];m.fx=fx;S.fx=S.fx||{};S.fx[fx.c]=fx.r}fxReset();save();render()},0)}
+  if(e.target.id==="fEdit"){var id=editTx,tg2=tagsParse($("eTags").value);setTimeout(function(){var t=S.tx.filter(function(x){return x.id===id})[0];if(!t)return;if(tg2.length)t.tags=tg2;else delete t.tags;save();render()},0)}},true);
+var _rTg=render;render=function(a){_rTg(a);$("tagList").innerHTML=tagStats().map(function(g){return '<option value="'+esc(g.k)+'">'}).join("")};
 var _rHs=render;render=function(a){if(histSnap()&&(!ref||!first))save();_rHs(a);$("hCh").innerHTML=chHtml()};
 $("wTax").hidden=true;
 if(run())save();
