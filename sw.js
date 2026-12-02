@@ -1,6 +1,6 @@
 /* KIBBY – service worker: l'app si apre anche senza connessione.
    Quando pubblichi una nuova versione di index.html, cambia VERSION. */
-var VERSION = "kibby-20261202-010517";
+var VERSION = "kibby-20261202-174613";
 var SHELL = ["./", "index.html", "manifest.json", "icon-180.png", "icon-192.png", "icon-512.png"];
 
 self.addEventListener("install", function (e) {

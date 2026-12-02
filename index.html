@@ -1740,6 +1740,31 @@ document.addEventListener("submit",function(e){if(e.target.id!=="fTx"||!phPend)r
   phPut(t.id,d).then(function(){t.ph=1;save();render()}).catch(function(){perkToast(["Non riesco a salvare la foto su questo dispositivo."])})},0)},true);
 /* pulizia: elimina le foto dei movimenti che non esistono più */
 setTimeout(function(){phOp("readonly",function(s){return s.getAllKeys()}).then(function(keys){var ids={};S.tx.forEach(function(t){ids[t.id]=1});(keys||[]).forEach(function(k){if(!ids[k])phDel(k)})}).catch(function(){})},4000);
+/* ===== Visibilità dei conti (a.vis: "fam" = tutta la famiglia, predefinito; "own" = solo intestatario e cointestatari)
+   Oggi è un'impostazione salvata; con la sincronizzazione tra account il server mostrerà il conto solo a chi può vederlo. ===== */
+function visOf(a){return a.vis==="own"?"own":"fam"}
+function visWho(a){var L=[a.own].concat(a.co||[]).filter(Boolean);return L.length?L.join(" e "):"nessun intestatario"}
+var _asV=accSub;accSub=function(a){var s=_asV(a);return visOf(a)==="own"?"🔒 "+s:s};
+var _acV=accCard;accCard=function(a){var h=_acV(a);if(atype(a)==="persona")return h;var v=visOf(a),M=mem().length>1;
+  var sec='<details class="sec"><summary>Visibilità in famiglia</summary><div class="g2"><label class="full">Chi può vedere questo conto<select data-vis="'+a.id+'"><option value="fam"'+(v==="fam"?" selected":"")+'>Tutta la famiglia</option><option value="own"'+(v==="own"?" selected":"")+'>Solo '+esc(visWho(a))+'</option></select></label>'+
+    '<p class="hint full">'+(M?'':'Aggiungi i familiari da Movimenti → Famiglia e scegli l\'intestatario in «Generale». ')+'Quando attiveremo gli account di famiglia, ognuno vedrà solo i conti permessi. Già ora i conti privati sono segnati con 🔒.</p></div></details>';
+  return h.replace('<div class="acts">',sec+'<div class="acts">')};
+document.addEventListener("change",function(e){var t=e.target;if(!t.hasAttribute||!t.hasAttribute("data-vis"))return;var a=accById(t.getAttribute("data-vis"));if(!a)return;if(t.value==="own")a.vis="own";else delete a.vis;save();render()});
+/* ===== Bonifici tra familiari: nel giroconto i conti sono raggruppati per intestatario; se cambia la persona è un bonifico in famiglia ===== */
+function accOwner(a){return a.own||"Comune"}
+function grpOpts(list,sel){var G={},order=[];list.forEach(function(a){var k=accOwner(a);if(!G[k]){G[k]=[];order.push(k)}G[k].push(a)});
+  if(order.length<2)return list.map(function(a){return '<option value="'+a.id+'"'+(a.id===sel?" selected":"")+'>'+esc(a.name)+'</option>'}).join("");
+  return order.map(function(k){return '<optgroup label="'+esc(k==="Comune"?"Conti comuni":"Conti di "+k)+'">'+G[k].map(function(a){return '<option value="'+a.id+'"'+(a.id===sel?" selected":"")+'>'+esc(a.name)+'</option>'}).join("")+'</optgroup>'}).join("")}
+function famTr(){var a=accById($("mAcc").value),b=accById($("mTo").value);if(kind!=="tr"||!a||!b||a.id===b.id||atype(a)==="persona"||atype(b)==="persona")return null;var x=accOwner(a),y=accOwner(b);return x!==y?{from:x,to:y}:null}
+function trHintUpd(){var h=$("trHint");if(!h){$("wTo").insertAdjacentHTML("afterend",'<p class="hint full" id="trHint"></p>');h=$("trHint")}var f=famTr();h.hidden=!f;
+  h.textContent=f?"Bonifico in famiglia: da "+(f.from==="Comune"?"conto comune":f.from)+" a "+(f.to==="Comune"?"conto comune":f.to)+". Non conta tra entrate e uscite della famiglia.":""}
+function trSelUpd(){if(mem().length<2)return;["mAcc","mTo"].forEach(function(id){var s=$(id),v=s.value,L=S.acc.filter(function(a){return(atype(a)!=="persona"||a.id===settleP)&&!a.closed});s.innerHTML=grpOpts(L,v);if(v&&accById(v))s.value=v})}
+document.addEventListener("change",function(e){if(e.target.id==="mAcc"||e.target.id==="mTo")trHintUpd()});
+document.addEventListener("click",function(e){if(e.target.closest&&e.target.closest("#c-tx .seg [data-k]"))setTimeout(trHintUpd,0)});
+var _osF=openSheet;openSheet=function(id){_osF(id);if(id==="c-tx"){trSelUpd();trHintUpd()}};
+document.addEventListener("submit",function(e){if(e.target.id!=="fTx")return;var f=famTr();if(!f)return;var n0=S.tx.length,note=$("mNote").value.trim();
+  setTimeout(function(){var t=S.tx.slice(n0).filter(function(x){return x.type==="tr"&&!x.auto})[0];if(!t)return;t.cat="Bonifico in famiglia";t.who=f.from==="Comune"?mem()[0]:f.from;if(!note)t.note="Bonifico "+(f.from==="Comune"?"conto comune":f.from)+" → "+(f.to==="Comune"?"conto comune":f.to);save();render()},0)},true);
+var _rFm=render;render=function(a){_rFm(a);trSelUpd()};
 var _rHs=render;render=function(a){if(histSnap()&&(!ref||!first))save();_rHs(a);$("hCh").innerHTML=chHtml()};
 $("wTax").hidden=true;
 if(run())save();
