@@ -13,16 +13,14 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="format-detection" content="telephone=no">
 <title>KIBBY · Beta</title>
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@300;400;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
 <style>
-:root{--ff:"Nunito",system-ui,sans-serif;--gold:#F4B740;--brand:#7A3FE0;--bg:#EFE8DE;--surf:#FFFDF9;--chip:#F1EBE1;--ink:#111;--mute:#5C5C5C;--line:#E4DCCE;--acc:#7A3FE0;--acc-ink:#fff;--out:#D21624;--in:#087A3A;--pos:#0B9D4A;--hero:#0B0B0B;--heroink:#EFE8DE;--warn:#B26A12;
+:root{--ff:ui-rounded,"SF Pro Rounded",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;--gold:#F4B740;--brand:#7A3FE0;--bg:#EFE8DE;--surf:#FFFDF9;--chip:#F1EBE1;--ink:#111;--mute:#5C5C5C;--line:#E4DCCE;--acc:#7A3FE0;--acc-ink:#fff;--out:#D21624;--in:#087A3A;--pos:#0B9D4A;--hero:#0B0B0B;--heroink:#EFE8DE;--warn:#B26A12;
  box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0A0A0A;--surf:#161616;--chip:#222;--ink:#F2EEE8;--mute:#A6A6A6;--line:#2B2B2B;--acc:#B08CFF;--acc-ink:#1B0B3A;--brand:#B08CFF;--out:#F0626D;--in:#35C77A;--pos:#35C77A;--hero:#000;--heroink:#EFE8DE;--warn:#E5A94C;color-scheme:dark}}
 :root[data-theme="dark"]{--bg:#0A0A0A;--surf:#161616;--chip:#222;--ink:#F2EEE8;--mute:#A6A6A6;--line:#2B2B2B;--acc:#B08CFF;--acc-ink:#1B0B3A;--brand:#B08CFF;--out:#F0626D;--in:#35C77A;--pos:#35C77A;--hero:#000;--heroink:#EFE8DE;--warn:#E5A94C;color-scheme:dark}
 *{box-sizing:border-box}
 html{scroll-padding-top:env(safe-area-inset-top,0px);-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.45 "Open Sans",system-ui,-apple-system,"Segoe UI",sans-serif}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
 main{max-width:640px;margin:0 auto;padding:14px 14px 130px}
 h1{font:700 24px/1 var(--ff);color:#7A3FE0;margin:0}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) h1{color:#B08CFF}}
@@ -57,16 +55,16 @@ input,select{font:inherit;font-size:16px;touch-action:manipulation;color:var(--i
 details{border-top:1px solid var(--line);padding:8px 0}
 summary{cursor:pointer;display:flex;justify-content:space-between;gap:8px;font-weight:600}
 .hint{font-size:12px;color:var(--mute);margin:8px 0 0}
-h1 .lbl{background:var(--gold);color:#3B2A00;border-radius:6px;padding:2px 7px;font:800 12px "Nunito",system-ui,sans-serif;letter-spacing:.04em;vertical-align:middle}
+h1 .lbl{background:var(--gold);color:#3B2A00;border-radius:6px;padding:2px 7px;font:800 12px var(--ff);letter-spacing:.04em;vertical-align:middle}
 .x:hover{color:var(--out)}
 .x{min-height:36px}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
-.nm{font:600 15px "Open Sans",system-ui,sans-serif}
+.nm{font:600 15px -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
 .sbt{display:block;color:var(--mute);font-weight:300;font-size:12px;margin-top:1px}
 .bl{font:700 19px var(--ff)}
 label.rs{margin:12px 0 4px}
 details.sec{border-top:1px solid var(--line);padding:4px 0;margin-top:4px}
-details.sec>summary{font:600 14px "Open Sans",system-ui,sans-serif;color:var(--mute);padding:8px 0}
+details.sec>summary{font:600 14px -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:var(--mute);padding:8px 0}
 details.sec .g2{margin:6px 0 10px}
 .acts{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 2px}
 .acts button{padding:7px 12px;font-size:13px}
@@ -99,7 +97,7 @@ details.tg{border-top:0;padding:4px 0}
 details.tg>summary{font:700 19px/1.2 var(--ff);padding:11px 14px;background:var(--chip);border-radius:16px;margin:8px 0 4px}
 details.tg>details[data-acc],details.tg>.row{margin:8px 0 8px 14px;padding:10px 14px;border:0;border-left:4px solid var(--acc);background:var(--surf);border-radius:16px;box-shadow:0 1px 2px rgba(20,32,27,.06)}
 details.tg>details[data-acc]{padding-top:6px;padding-bottom:6px}
-details.tg>details[data-acc]>summary{font:600 14px/1.3 "Open Sans",system-ui,sans-serif}
+details.tg>details[data-acc]>summary{font:600 14px/1.3 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
 .dh{display:inline-block;cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none;padding:2px 12px 2px 0;color:var(--mute);font-size:20px;line-height:1}
 input[type=checkbox]{-webkit-appearance:none;appearance:none;flex:none;width:46px!important;height:28px;padding:0;border:0;border-radius:14px;background:var(--line);position:relative;cursor:pointer;transition:background .15s}
 input[type=checkbox]::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#FBF8F3;box-shadow:0 1px 3px rgba(0,0,0,.35);transition:transform .15s}
@@ -204,7 +202,7 @@ details.mo>div{padding:12px 2px 0}
 </head>
 <body>
 <main>
-<div class="top"><h1 style="display:flex;align-items:center;gap:8px"><svg width="28" height="28" viewBox="0 0 72 72" aria-hidden="true" style="flex:none"><rect width="72" height="72" rx="18" fill="#7A3FE0"/><path d="M14 36L36 17l22 19" stroke="#EFE8DE" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="36" cy="45" r="12.5" fill="#F4B740"/><text x="36" y="51" text-anchor="middle" font-family="Nunito,system-ui,sans-serif" font-weight="800" font-size="17" fill="#7A3FE0">€</text></svg>KIBBY <small class="lbl">beta</small></h1><span id="st">Solo su questo dispositivo</span> <button type="button" data-open="c-bak">Backup</button></div>
+<div class="top"><h1 style="display:flex;align-items:center;gap:8px"><svg width="28" height="28" viewBox="0 0 72 72" aria-hidden="true" style="flex:none"><rect width="72" height="72" rx="18" fill="#7A3FE0"/><path d="M14 36L36 17l22 19" stroke="#EFE8DE" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="36" cy="45" r="12.5" fill="#F4B740"/><text x="36" y="51" text-anchor="middle" font-family="ui-rounded,-apple-system,sans-serif" font-weight="800" font-size="17" fill="#7A3FE0">€</text></svg>KIBBY <small class="lbl">beta</small></h1><span id="st">Solo su questo dispositivo</span> <button type="button" data-open="c-bak">Backup</button></div>
 <div id="ttl"></div>
 <button id="shClose" hidden>Chiudi ✕</button>
 <div id="toast" hidden><span>Eliminato</span><button id="undo">Annulla</button></div>
@@ -487,15 +485,12 @@ function ensure(){S.cats=S.cats||[];S.icats=S.icats||[];S.sub=S.sub||{};S.member
   var a0=S.acc[0];if(S.acc.length===1&&a0.id==="a1"&&a0.name==="Conto corrente"&&!(+a0.bal)&&!S.tx.length&&!S.rec.length&&!S.inv.length)S.acc=defAcc();
   S.inv.forEach(function(i){ops(i);if(i.dv===undefined)i.dv=!!(+i.dy>0||i.ops.some(function(o){return o.type==="div"}))});S.acc.forEach(dropFido);seedSub();applyRen()}
 try{var raw=localStorage.getItem(KEY);if(raw){S=JSON.parse(raw);ensure()}}catch(e){}
+/* Privacy: nessuna sincronizzazione sui server. Nell'artifact la vecchia copia online si legge una sola volta e solo se questo browser non ha dati; non si scrive mai sul server (ref resta null). */
 try{if(window.claude&&window.claude.use){window.claude.use("db").then(function(db){
-  if(!db)return;ref=db.doc("family/state");
-  ref.onSnapshot(function(s){
-    if(s.exists&&s.data().json){var j=s.data().json;
-      var rem=j!==JSON.stringify(S);if(rem){try{S=JSON.parse(j);ensure()}catch(e){}}
-      $("st").textContent="Sincronizzato con la famiglia";
-      if(first){first=false;if(run())save();render()}else if(rem)render()}
-    else{$("st").textContent="Sincronizzato con la famiglia";first=false;run();save();render()}
-  },function(){$("st").textContent="Solo su questo dispositivo"});
+  if(!db)return;var r0=db.doc("family/state"),un=null,done=false;
+  un=r0.onSnapshot(function(s){if(done)return;done=true;try{if(typeof un==="function")un()}catch(e){}
+    var loc=null;try{loc=localStorage.getItem(KEY)}catch(e){}
+    if(!loc&&s.exists&&s.data().json){try{S=JSON.parse(s.data().json);ensure();if(run()){}save();render()}catch(e){}}},function(){});
 }).catch(function(){})}}catch(e){}
 
 /* ===== Icone, loghi e colori ===== */
@@ -1770,7 +1765,7 @@ var CRY=!!(window.crypto&&crypto.subtle);
 function b64e(u){var s="";u=new Uint8Array(u);for(var i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s)}
 function b64d(s){var b=atob(s),u=new Uint8Array(b.length);for(var i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u}
 function kDerive(pw,salt,iter){return crypto.subtle.importKey("raw",new TextEncoder().encode(pw),"PBKDF2",false,["deriveKey"]).then(function(k){return crypto.subtle.deriveKey({name:"PBKDF2",salt:salt,iterations:iter,hash:"SHA-256"},k,{name:"AES-GCM",length:256},false,["encrypt","decrypt"])})}
-function encBackup(pw){var salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12)),it=310000;
+function encBackup(pw){var salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12)),it=600000;
   return kDerive(pw,salt,it).then(function(k){return crypto.subtle.encrypt({name:"AES-GCM",iv:iv},k,new TextEncoder().encode(JSON.stringify(S)))}).then(function(ct){return JSON.stringify({kibby:"backup-cifrato",v:1,iter:it,salt:b64e(salt),iv:b64e(iv),data:b64e(ct)})})}
 function isEnc(txt){try{var o=JSON.parse(txt);return o&&o.kibby==="backup-cifrato"?o:null}catch(e){return null}}
 function decBackup(o,pw){return kDerive(pw,b64d(o.salt),o.iter).then(function(k){return crypto.subtle.decrypt({name:"AES-GCM",iv:b64d(o.iv)},k,b64d(o.data))}).then(function(pt){return new TextDecoder().decode(pt)})}
@@ -1786,7 +1781,7 @@ function ebShare(txt){var name="kibby-backup-cifrato-"+today+".json",blob=new Bl
   $("bTxt").value=txt;return Promise.resolve(null)}
 document.addEventListener("click",function(e){var id=e.target.id;
   if(id==="ebSave"){if(!CRY)return ebMsg("Il backup cifrato richiede l'app aperta da Safari o dalla schermata Home.",1);var p=$("ebPw").value,q=$("ebPw2").value;
-    if(p.length<8)return ebMsg("Usa una password di almeno 8 caratteri.",1);if(p!==q)return ebMsg("Le due password non coincidono.",1);ebMsg("Cifro i dati…");
+    if(p.length<12)return ebMsg("Usa una password di almeno 12 caratteri: meglio una frase di più parole.",1);if(p!==q)return ebMsg("Le due password non coincidono.",1);ebMsg("Cifro i dati…");
     encBackup(p).then(function(txt){$("ebPw").value="";$("ebPw2").value="";return ebShare(txt)}).then(function(ok){S.lastBak=today;save();var o=$("bakInfo");if(o)o.outerHTML=bakInfo();ebMsg(ok===null?"Backup cifrato pronto nel riquadro di testo in alto: copialo e conservalo.":"Backup cifrato pronto: salvalo su File o iCloud Drive.")}).catch(function(){ebMsg("Non sono riuscito a cifrare il backup.",1)});return}
   if(id==="ebOpen"){$("ebIn").click();return}});
 function ebTry(o){var p=$("ebPw").value;if(!p){ebPend=o;ebMsg("Questo backup è cifrato: scrivi la password nel primo campo e tocca di nuovo «Apri backup cifrato».",1);$("ebPw").focus();return}
@@ -1829,6 +1824,16 @@ document.addEventListener("keydown",function(e){if(!pinMode)return;if(/^[0-9]$/.
 document.addEventListener("visibilitychange",function(){if(document.hidden){hidAt=Date.now();return}if(pinRec()&&!pinMode&&hidAt&&Date.now()-hidAt>60000)pinShow("unlock")});
 var _osPin=openSheet;openSheet=function(id){_osPin(id);if(id==="c-bak"){pinUI();ebMsg("")}};
 if(pinRec()&&CRY)pinShow("unlock");
+/* ===== Backup: quello cifrato è il principale; quello in chiaro chiede conferma ===== */
+(function(){var c=$("c-bak"),t=$("bTxt");if(!c||!t)return;var h=Array.prototype.filter.call(c.querySelectorAll("h2"),function(x){return x.textContent==="Backup cifrato"})[0];if(!h)return;
+  var box=document.createElement("div");box.id="ebBox";box.className="ivs";box.style.margin="12px 0";var n=h,L=[];while(n){L.push(n);if(n.id==="ebMsg")break;n=n.nextElementSibling}L.forEach(function(x){box.appendChild(x)});
+  h.style.marginTop="0";h.insertAdjacentHTML("beforeend",' <span class="chbadge" style="background:color-mix(in srgb,var(--pos) 16%,transparent);color:var(--pos)">consigliato</span>');
+  t.parentNode.insertBefore(box,t);t.insertAdjacentHTML("beforebegin",'<div class="lbl" style="margin:14px 0 6px">Backup in chiaro (non cifrato): testo o CSV leggibili da chiunque abbia il file</div>')})();
+document.addEventListener("click",function(e){var id=e.target.id;if(id!=="bExp"&&id!=="bFile"&&id!=="bCsv")return;
+  if(!confirm("Questo backup NON è cifrato: chiunque abbia il file o il testo può leggere i tuoi dati.\n\nPer proteggerlo usa «Salva backup cifrato».\n\nVuoi continuare lo stesso?")){e.stopImmediatePropagation();e.preventDefault()}},true);
+function pwScore(p){var s=0;if(p.length>=12)s++;if(p.length>=16)s++;if(p.length>=20)s++;var k=[/[a-z]/,/[A-Z]/,/[0-9]/,/[^A-Za-z0-9]/].filter(function(r){return r.test(p)}).length;if(k>=3)s++;if(/^(.)\1+$/.test(p)||/^(1234|password|qwerty|kibby)/i.test(p))s=0;return p.length<12?0:Math.min(4,s)}
+document.addEventListener("input",function(e){if(e.target.id!=="ebPw")return;var p=e.target.value;if(!p){ebMsg("");return}var sc=pwScore(p),L=["troppo corta (almeno 12 caratteri)","discreta","buona","ottima","ottima"];
+  ebMsg("Robustezza: "+L[sc]+(sc<2&&p.length>=12?". Allunga la password o usa una frase di più parole.":""),sc===0)});
 var _rHs=render;render=function(a){if(histSnap()&&(!ref||!first))save();_rHs(a);$("hCh").innerHTML=chHtml()};
 $("wTax").hidden=true;
 if(run())save();
