@@ -1832,6 +1832,8 @@ if(pinRec()&&CRY)pinShow("unlock");
   h.style.marginTop="0";h.insertAdjacentHTML("beforeend",' <span class="chbadge" style="background:color-mix(in srgb,var(--pos) 16%,transparent);color:var(--pos)">consigliato</span>');
   t.parentNode.insertBefore(box,t);t.insertAdjacentHTML("beforebegin",'<div class="lbl" style="margin:14px 0 6px">Backup in chiaro (non cifrato): testo o CSV leggibili da chiunque abbia il file</div>')})();
 document.addEventListener("click",function(e){var id=e.target.id;if(id!=="bExp"&&id!=="bFile"&&id!=="bCsv")return;
+  /* nell'artifact di claude.ai confirm() è bloccato: lì un avviso scritto al posto della conferma */
+  if(!(/\.github\.io$/.test(location.hostname)||location.protocol==="file:")){ebMsg("Attenzione: questo backup NON è cifrato, chiunque abbia il testo può leggere i tuoi dati. Per proteggerlo usa «Salva backup cifrato».",1);return}
   if(!confirm("Questo backup NON è cifrato: chiunque abbia il file o il testo può leggere i tuoi dati.\n\nPer proteggerlo usa «Salva backup cifrato».\n\nVuoi continuare lo stesso?")){e.stopImmediatePropagation();e.preventDefault()}},true);
 function pwScore(p){var s=0;if(p.length>=12)s++;if(p.length>=16)s++;if(p.length>=20)s++;var k=[/[a-z]/,/[A-Z]/,/[0-9]/,/[^A-Za-z0-9]/].filter(function(r){return r.test(p)}).length;if(k>=3)s++;if(/^(.)\1+$/.test(p)||/^(1234|password|qwerty|kibby)/i.test(p))s=0;return p.length<12?0:Math.min(4,s)}
 document.addEventListener("input",function(e){if(e.target.id!=="ebPw")return;var p=e.target.value;if(!p){ebMsg("");return}var sc=pwScore(p),L=["troppo corta (almeno 12 caratteri)","discreta","buona","ottima","ottima"];
